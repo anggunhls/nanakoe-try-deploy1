@@ -5,7 +5,23 @@ const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
 const config = require('./config');
+const db = require('./db');
+const { expireUnpaid } = require('./lib/orders');
 const { loadUser, requireAppHeader, errorHandler, ApiError } = require('./middleware/http');
+
+let lastExpireCheck = 0;
+async function ensureReady(req, res, next) {
+  try {
+    await db.migrate();
+  } catch (e) {
+    return next(e);
+  }
+  if (Date.now() - lastExpireCheck > 30 * 1000) {
+    lastExpireCheck = Date.now();
+    try { await expireUnpaid(); } catch (e) { console.error(e); }
+  }
+  next();
+}
 
 const app = express();
 app.disable('x-powered-by');
@@ -16,7 +32,7 @@ app.use(cors({ origin: config.corsOrigins, credentials: true }));
 app.use(rateLimit({ windowMs: 60 * 1000, limit: config.isTest ? 100000 : 400, standardHeaders: 'draft-8', legacyHeaders: false }));
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
-// Callback Duitku memakai form-urlencoded & tanpa cookie → didaftarkan sebelum parser JSON.
+app.use('/api/v1', ensureReady);
 app.use('/api/v1', require('./routes/orders').callbackRouter);
 
 app.use(express.json({ limit: '50kb' }));

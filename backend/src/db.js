@@ -189,10 +189,16 @@ async function tx(fn) {
   try { const out = await fn(h); await t.commit(); return out; } catch (e) { await t.rollback(); throw e; } finally { t.close(); }
 }
 
-async function migrate() {
+async function runMigrate() {
   await client.execute('PRAGMA foreign_keys = ON');
   await client.executeMultiple(SCHEMA);
-  for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) await run('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', [k, v]);
+  await client.batch(Object.entries(DEFAULT_SETTINGS).map(([k, v]) => ({ sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: [k, v] })), 'write');
+}
+
+let migrating = null;
+function migrate() {
+  if (!migrating) migrating = runMigrate().catch((e) => { migrating = null; throw e; });
+  return migrating;
 }
 
 async function getSettings() {
