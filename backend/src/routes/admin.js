@@ -14,7 +14,6 @@ const r = express.Router();
 r.use('/admin', requireAdmin);
 const NOW = "strftime('%Y-%m-%dT%H:%M:%fZ','now')";
 
-/* ---------------- Gambar (disimpan sebagai BLOB di database) ---------------- */
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: config.maxImageBytes, files: 2, fields: 5 } });
 function imageMime(buf) {
   if (!buf || buf.length < 12) return null;
@@ -27,7 +26,6 @@ const pct = Joi.number().min(-1000).max(1000).required();
 const cropSchema = Joi.object({ x: Joi.number().required(), y: Joi.number().required(), zoom: Joi.number().min(0.5).max(5).required(), aspect: Joi.number().positive().required(),
   area: Joi.object({ x: pct, y: pct, width: pct, height: pct }) });
 
-/** Simpan gambar hasil edit (+ foto asli agar bisa diedit ulang). Mengembalikan id media. */
 async function saveImages(req, existingSourceId) {
   const img = req.files && req.files.image && req.files.image[0];
   if (!img) throw bad('Foto hasil edit wajib dikirim.');
@@ -51,7 +49,12 @@ async function saveImages(req, existingSourceId) {
   return { imageId, sourceId, crop: JSON.stringify(value) };
 }
 
-/** Hapus media yang sudah tidak dipakai di mana pun. */
+const SOCIAL_PLATFORMS = ['tiktok', 'facebook', 'youtube', 'x', 'lainnya'];
+const GALLERY_SLOTS = {
+  hero: { max: 4, message: 'Maksimal 4 foto utama beranda.' },
+  footer: { max: 3, message: 'Maksimal 3 foto Instagram di footer.' },
+};
+
 async function cleanupMedia() {
   const s = await db.getSettings();
 
@@ -61,7 +64,9 @@ async function cleanupMedia() {
     s.hero_id,
     s.hero_source_id,
     ...(s.hero_ids || '').split(','),
-    ...(s.hero_source_ids || '').split(',')
+    ...(s.hero_source_ids || '').split(','),
+    ...(s.footer_ids || '').split(','),
+    ...(s.footer_source_ids || '').split(',')
   ]
     .filter(Boolean)
     .map(Number)
@@ -79,7 +84,6 @@ async function cleanupMedia() {
   );
 }
 
-/* ---------------- Pesanan ---------------- */
 const STATUSES = ['pesanan_masuk', 'diproses', 'siap', 'selesai', 'dibatalkan'];
 function todayStartIso() { const p = wibParts(); return new Date(`${p.y}-${pad(p.m)}-${pad(p.d)}T00:00:00+07:00`).toISOString(); }
 
@@ -101,7 +105,6 @@ r.get('/admin/orders', validate(Joi.object({
   res.json({ data: { list, counts } });
 }));
 
-/** Untuk notifikasi: frontend memanggil ini berkala (polling) dan menampilkan pesanan baru. */
 r.get('/admin/orders/summary', asyncH(async (req, res) => {
   const latest = await db.all("SELECT code, customer_name, total, method, created_at FROM orders WHERE status = 'pesanan_masuk' ORDER BY paid_at DESC LIMIT 10");
   const s = await db.getSettings();
@@ -133,7 +136,6 @@ r.post('/admin/orders/:code/refund', asyncH(async (req, res) => {
   res.json({ data: customerView(await findOrder(req.params.code)) });
 }));
 
-/* ---------------- Status toko & pengaturan ---------------- */
 r.put('/admin/store', validate(Joi.object({ open: Joi.boolean().required() })), asyncH(async (req, res) => {
   await db.setSetting('store_open', req.body.open ? '1' : '0');
   res.json({ data: { store_open: req.body.open } });
@@ -154,18 +156,20 @@ r.get('/admin/settings', asyncH(async (req, res) => {
       : null
   );
 
-  const heroImages = (s.hero_ids || '')
+  const gallery = (k) => (s[`${k}_ids`] || '')
     .split(',')
     .filter(Boolean)
     .map((id, i) => ({
       url: `/api/v1/media/${id}`,
-      source_url: (s.hero_source_ids || '').split(',')[i]
-        ? `/api/v1/media/${(s.hero_source_ids || '').split(',')[i]}`
+      source_url: (s[`${k}_source_ids`] || '').split(',')[i]
+        ? `/api/v1/media/${(s[`${k}_source_ids`] || '').split(',')[i]}`
         : null,
-      crop: (s.hero_crops || '').split('|')[i]
-        ? JSON.parse((s.hero_crops || '').split('|')[i])
+      crop: (s[`${k}_crops`] || '').split('|')[i]
+        ? JSON.parse((s[`${k}_crops`] || '').split('|')[i])
         : null
     }));
+  let socials = [];
+  try { socials = JSON.parse(s.socials || '[]'); } catch { socials = []; }
 
   res.json({
     data: {
@@ -173,7 +177,9 @@ r.get('/admin/settings', asyncH(async (req, res) => {
       store_open: s.store_open === '1',
       logo: media('logo'),
       hero: media('hero'),
-      hero_images: heroImages
+      hero_images: gallery('hero'),
+      footer_images: gallery('footer'),
+      socials
     }
   });
 }));
@@ -189,21 +195,29 @@ r.put('/admin/settings', validate(Joi.object({
   whatsapp: phone.required(),
   instagram: Joi.string().trim().max(40).allow(''),
   halal: Joi.string().trim().max(80).allow(''),
+  socials: Joi.array().max(8).items(Joi.object({
+    platform: Joi.string().valid(...SOCIAL_PLATFORMS).required(),
+    value: Joi.when('platform', {
+      is: 'lainnya',
+      then: Joi.string().trim().max(200).uri({ scheme: ['http', 'https'] }).required().messages({ 'string.uri': 'Link harus diawali https://' }),
+      otherwise: Joi.string().trim().min(1).max(200).required(),
+    }),
+  })),
 })), asyncH(async (req, res) => {
-  const b = req.body;
+  const { socials, ...b } = req.body;
   if (b.open_time >= b.close_time) throw bad('Jam tutup harus setelah jam buka.', { close_time: 'Jam tutup harus setelah jam buka.' });
-  for (const [k, v] of Object.entries({ ...b, open_days: b.open_days.join(',') })) await db.setSetting(k, v);
+  const values = { ...b, open_days: b.open_days.join(',') };
+  if (socials) values.socials = JSON.stringify(socials);
+  for (const [k, v] of Object.entries(values)) await db.setSetting(k, v);
   res.json({ data: { ok: true } });
 }));
 
 r.post('/admin/settings/image/:slot', upload.fields([{ name: 'image', maxCount: 1 }, { name: 'source', maxCount: 1 }]), asyncH(async (req, res) => {
   const slot = req.params.slot;
-  const isHero = slot === 'hero';
-  if (!['logo', 'hero'].includes(slot)) throw notFound();
+  if (!['logo', ...Object.keys(GALLERY_SLOTS)].includes(slot)) throw notFound();
 
   const s = await db.getSettings();
 
-  // Logo tetap menggunakan satu gambar seperti sebelumnya.
   if (slot === 'logo') {
     const keepSource = req.files && req.files.source ? null : s.logo_source_id;
     const saved = await saveImages(req, keepSource);
@@ -216,14 +230,11 @@ r.post('/admin/settings/image/:slot', upload.fields([{ name: 'image', maxCount: 
     return res.json({ data: { url: `/api/v1/media/${saved.imageId}` } });
   }
 
-  // Hero menyimpan maksimal 3 gambar.
-  const ids = (s.hero_ids || '').split(',').filter(Boolean);
-  const sources = (s.hero_source_ids || '').split(',');
-  const crops = (s.hero_crops || '').split('|');
+  const ids = (s[`${slot}_ids`] || '').split(',').filter(Boolean);
+  const sources = (s[`${slot}_source_ids`] || '').split(',');
+  const crops = (s[`${slot}_crops`] || '').split('|');
 
-  if (ids.length >= 3) {
-    throw Object.assign(new Error('Maksimal 3 foto utama beranda.'), { status: 400 });
-  }
+  if (ids.length >= GALLERY_SLOTS[slot].max) throw bad(GALLERY_SLOTS[slot].message);
 
   const saved = await saveImages(req, null);
 
@@ -231,9 +242,9 @@ r.post('/admin/settings/image/:slot', upload.fields([{ name: 'image', maxCount: 
   sources.push(saved.sourceId ? String(saved.sourceId) : '');
   crops.push(saved.crop ? JSON.stringify(saved.crop) : '');
 
-  await db.setSetting('hero_ids', ids.join(','));
-  await db.setSetting('hero_source_ids', sources.join(','));
-  await db.setSetting('hero_crops', crops.join('|'));
+  await db.setSetting(`${slot}_ids`, ids.join(','));
+  await db.setSetting(`${slot}_source_ids`, sources.join(','));
+  await db.setSetting(`${slot}_crops`, crops.join('|'));
 
   await cleanupMedia();
   res.json({ data: { url: `/api/v1/media/${saved.imageId}` } });
@@ -242,7 +253,7 @@ r.post('/admin/settings/image/:slot', upload.fields([{ name: 'image', maxCount: 
 r.delete('/admin/settings/image/:slot', asyncH(async (req, res) => {
   const slot = req.params.slot;
 
-  if (!['logo', 'hero'].includes(slot)) throw notFound();
+  if (!['logo', ...Object.keys(GALLERY_SLOTS)].includes(slot)) throw notFound();
 
   if (slot === 'logo') {
     for (const k of ['id', 'source_id', 'crop']) {
@@ -252,9 +263,9 @@ r.delete('/admin/settings/image/:slot', asyncH(async (req, res) => {
     const s = await db.getSettings();
     const index = Number(req.query.index);
 
-    const ids = (s.hero_ids || '').split(',').filter(Boolean);
-    const sources = (s.hero_source_ids || '').split(',');
-    const crops = (s.hero_crops || '').split('|');
+    const ids = (s[`${slot}_ids`] || '').split(',').filter(Boolean);
+    const sources = (s[`${slot}_source_ids`] || '').split(',');
+    const crops = (s[`${slot}_crops`] || '').split('|');
 
     if (!Number.isInteger(index) || index < 0 || index >= ids.length) {
       throw notFound();
@@ -264,16 +275,15 @@ r.delete('/admin/settings/image/:slot', asyncH(async (req, res) => {
     sources.splice(index, 1);
     crops.splice(index, 1);
 
-    await db.setSetting('hero_ids', ids.join(','));
-    await db.setSetting('hero_source_ids', sources.join(','));
-    await db.setSetting('hero_crops', crops.join('|'));
+    await db.setSetting(`${slot}_ids`, ids.join(','));
+    await db.setSetting(`${slot}_source_ids`, sources.join(','));
+    await db.setSetting(`${slot}_crops`, crops.join('|'));
   }
 
   await cleanupMedia();
   res.json({ data: { ok: true } });
 }));
 
-/* ---------------- Katalog produk ---------------- */
 r.get('/admin/products', asyncH(async (req, res) => {
   res.json({ data: { products: await loadProducts(), categories: await db.all('SELECT id, slug, label, kelompok FROM categories ORDER BY sort') } });
 }));
@@ -330,7 +340,6 @@ r.patch('/admin/products/:id/availability', validate(Joi.object({ is_available: 
 }));
 r.delete('/admin/products/:id', asyncH(async (req, res) => {
   const p = await activeProduct(req.params.id);
-  // Soft delete: riwayat pesanan lama tetap menyimpan nama & harga.
   await db.run('UPDATE products SET is_active = 0, image_id = NULL, image_source_id = NULL, image_crop = NULL WHERE id = ?', [p.id]);
   await cleanupMedia();
   res.json({ data: { ok: true } });
@@ -350,7 +359,6 @@ r.delete('/admin/products/:id/image', asyncH(async (req, res) => {
   res.json({ data: await productById(p.id) });
 }));
 
-/* ---------------- Add-on ---------------- */
 r.get('/admin/addons', asyncH(async (req, res) => res.json({ data: (await db.all('SELECT * FROM addons WHERE is_active = 1 ORDER BY sort, id')).map((a) => ({ ...a, is_available: !!a.is_available })) })));
 const addonSchema = Joi.object({ name: Joi.string().trim().min(2).max(40).required(), price: Joi.number().integer().min(500).max(1000000).required(), applies_to: Joi.string().valid('makanan', 'kopi').required(), is_available: Joi.boolean().default(true) });
 r.post('/admin/addons', validate(addonSchema), asyncH(async (req, res) => {
@@ -369,14 +377,12 @@ r.delete('/admin/addons/:id', asyncH(async (req, res) => {
   res.json({ data: { ok: true } });
 }));
 
-/* ---------------- Feedback ---------------- */
 r.get('/admin/feedback', asyncH(async (req, res) => {
   const list = await db.all('SELECT f.rating, f.comment, f.created_at, o.code, o.customer_name FROM feedback f JOIN orders o ON o.id = f.order_id ORDER BY f.id DESC LIMIT 200');
   const stat = await db.get('SELECT COUNT(*) n, AVG(rating) avg FROM feedback');
   res.json({ data: { list, stat } });
 }));
 
-/* ---------------- Insight bisnis (hasil tim Data Science) ---------------- */
 const KOMISI = Number(process.env.INSIGHT_COMMISSION_PCT || 20) / 100;
 const FEE = Number(process.env.INSIGHT_GATEWAY_FEE_PCT || 0.7) / 100;
 
@@ -395,7 +401,6 @@ r.get('/admin/insights', validate(Joi.object({ days: Joi.number().integer().vali
   const recentQuestions = await db.all(`SELECT u.content, a.intent, u.created_at FROM chat_messages u JOIN chat_messages a ON a.session_id = u.session_id AND a.id = (SELECT MIN(id) FROM chat_messages WHERE session_id = u.session_id AND id > u.id)
     WHERE u.role = 'user' AND u.created_at >= ? ORDER BY u.id DESC LIMIT 10`, [since]);
 
-  // Rekomendasi paket hemat dari data katalog (analisis DS Q1): makanan berat + minuman termurah yang tersedia.
   const prods = (await loadProducts()).filter((p) => p.is_available);
   const mains = prods.filter((p) => ['main-course', 'rice-bowl'].includes(p.category)).sort((a, b) => a.price - b.price).slice(0, 3);
   const drinks = prods.filter((p) => p.kelompok === 'minuman' && p.price >= 15000).sort((a, b) => a.price - b.price).slice(0, 3);

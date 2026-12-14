@@ -4,7 +4,7 @@ import { Copy, CreditCard, ExternalLink, QrCode, RefreshCw } from 'lucide-react'
 import QRCode from 'qrcode';
 import { api, fmtSchedule, fmtTime, rupiah } from '../api/client';
 import { useApp } from '../context/AppContext';
-import { Button, ErrorState, Notice, PageLoader, Spinner } from '../components/ui';
+import { Button, ErrorState, Notice, PageHeader, PageLoader, Spinner } from '../components/ui';
 import { Steps } from './Checkout';
 
 function useCountdown(deadline) {
@@ -54,7 +54,7 @@ export default function Pay() {
       else if (manual) toast('Pembayaran belum diterima. Jika sudah membayar, tunggu sebentar lalu cek lagi.', 'error');
     } catch (e) { if (manual) toast(e.message, 'error'); } finally { checking.current = false; }
   }, [code, toast]);
-  // Cek status otomatis tiap 7 detik setelah metode dipilih
+  
   useEffect(() => { if (!pay) return undefined; const iv = setInterval(() => check(false), 7000); return () => clearInterval(iv); }, [pay, check]);
   useEffect(() => { if (o && left === 0 && o.status === 'menunggu_pembayaran') { const t = setTimeout(load, 2500); return () => clearTimeout(t); } return undefined; }, [left, o, load]);
 
@@ -76,8 +76,14 @@ export default function Pay() {
 
   return (
     <div className="flex flex-col gap-5">
-      <nav className="text-[12.5px] text-muted"><Link to="/">Menu</Link> / <span>Keranjang</span> / <span className="text-ink">Pembayaran</span></nav>
-      <div className="flex flex-wrap items-end justify-between gap-3"><h1 className="h1">Pembayaran</h1><Steps step={2} /></div>
+      <PageHeader
+        title="Pembayaran"
+        backTo="/pesanan"
+        backLabel="Kembali ke Pesanan Saya"
+        breadcrumb={<><Link to="/pesanan" className="hover:text-emerald">Pesanan Saya</Link> / <span className="text-ink">Pembayaran</span></>}
+        aside={<Steps step={2} />}
+        mobileBelow={<Steps step={2} mobile />}
+      />
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[520px_minmax(0,1fr)]">
         <section className="card flex flex-col gap-4 p-5 md:p-6">
           <h2 className="h3">Pilih metode pembayaran</h2>
@@ -149,7 +155,7 @@ function MethodBtn({ m, sel, busy, onClick }) {
   return (
     <button type="button" disabled={!!busy} onClick={() => onClick(m)} aria-pressed={active}
       className={`flex items-center gap-3 rounded-xl border p-3 text-left text-sm ${active ? 'border-pri bg-pri-50 font-semibold text-pri-700 ring-1 ring-pri' : 'border-input bg-white hover:border-pri/50'}`}>
-      <span className={`size-4 shrink-0 rounded-full border ${active ? 'border-[5px] border-pri' : 'border-[#C9C4BB]'}`} />{m.label}
+      <span className={`size-4 shrink-0 rounded-full border ${active ? 'border-[5px] border-pri' : 'border-cocoa/30'}`} />{m.label}
     </button>
   );
 }

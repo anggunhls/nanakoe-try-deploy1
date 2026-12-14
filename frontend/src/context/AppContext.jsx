@@ -7,11 +7,11 @@ const CART_KEY = 'nanakoe.cart.v1';
 function readCart() {
   try { const v = JSON.parse(localStorage.getItem(CART_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
 }
-/** Kunci baris keranjang: produk + varian + suhu + add-on (pilihan berbeda = baris berbeda). */
+
 export const lineKey = (l) => [l.product_id, l.variant_id || 0, l.temperature || '', [...(l.addon_ids || [])].sort().join('.')].join('|');
 
 export function AppProvider({ children }) {
-  const [user, setUser] = useState(undefined); // undefined = sedang dicek
+  const [user, setUser] = useState(undefined); 
   const [catalog, setCatalog] = useState(null);
   const [catalogError, setCatalogError] = useState(null);
   const [cart, setCart] = useState(readCart);
@@ -39,7 +39,6 @@ export function AppProvider({ children }) {
   const setQty = useCallback((key, qty) => setCart((c) => (qty <= 0 ? c.filter((x) => lineKey(x) !== key) : c.map((x) => (lineKey(x) === key ? { ...x, qty: Math.min(50, qty) } : x)))), []);
   const clearCart = useCallback(() => setCart([]), []);
 
-  /** Gabungkan keranjang dengan data katalog terbaru (harga dihitung ulang di server saat checkout). */
   const cartView = useMemo(() => {
     if (!catalog) return { lines: [], total: 0, count: 0 };
     const lines = cart.map((l) => {

@@ -1,4 +1,5 @@
-import { AlertCircle, CheckCircle2, Info, Loader2, Lock, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { AlertCircle, ArrowLeft, CheckCircle2, Info, Loader2, Lock, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
 export function Spinner({ className = 'size-5' }) {
@@ -71,14 +72,27 @@ export function Empty({ children, action }) {
   return <div className="card flex flex-col items-center gap-3 p-8 text-center text-muted">{children}{action}</div>;
 }
 
-/** Gambar produk; jika belum ada foto → placeholder inisial (bukan gambar karangan). */
-export function ProductImage({ src, name = '', kelompok = 'makanan', className = '' }) {
-  const bg = kelompok === 'minuman' ? 'bg-[#F1E8DE]' : 'bg-blush-100';
+export function FullPageMessage({ visual, title, children, actions }) {
+  return (
+    <section className="flex min-h-[calc(100svh-170px)] flex-col items-center justify-center px-4 py-12 text-center font-brand">
+      {visual}
+      <h1 className="mt-5 text-[26px] font-extrabold tracking-[-0.02em] text-ink md:text-[32px]">{title}</h1>
+      <p className="mt-2 max-w-md text-[15px] leading-relaxed text-muted">{children}</p>
+      {actions && <div className="mt-7 flex flex-wrap justify-center gap-3">{actions}</div>}
+    </section>
+  );
+}
+
+export function ProductImage({ src, name = '', kelompok = 'makanan', className = '', tone = 'default' }) {
+  const brand = tone === 'brand';
+  const bg = brand
+    ? (kelompok === 'minuman' ? 'bg-[#EEE6DA]' : 'bg-cocoa-50')
+    : (kelompok === 'minuman' ? 'bg-[#F1E8DE]' : 'bg-blush-100');
   if (src) return <img src={src} alt={name} loading="lazy" className={`block max-w-full object-cover ${className}`} />;
   const ini = name.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   return (
     <div className={`${bg} flex items-center justify-center ${className}`} aria-label={`${name} (foto belum tersedia)`}>
-      <span className="font-display text-2xl text-pink/50">{ini}</span>
+      <span className={brand ? 'font-brand text-2xl font-extrabold tracking-wide text-cocoa/35' : 'font-display text-2xl text-pink/50'}>{ini}</span>
     </div>
   );
 }
@@ -98,10 +112,14 @@ export function Toasts() {
   );
 }
 
-export function Modal({ open, onClose, title, children, wide }) {
+export function Modal({ open, onClose, title, children, wide, bare = false }) {
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#1E2A22]/45 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()} role="dialog" aria-modal="true" aria-label={title}>
+      {bare ? (
+        
+        <div className={`slideup relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl bg-white sm:rounded-3xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'}`}>{children}</div>
+      ) : (
       <div className={`slideup max-h-[92vh] w-full overflow-y-auto rounded-t-3xl bg-white sm:rounded-3xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'}`}>
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-line bg-white px-5 py-3.5">
           <h2 className="h3">{title}</h2>
@@ -109,6 +127,7 @@ export function Modal({ open, onClose, title, children, wide }) {
         </div>
         <div className="p-5">{children}</div>
       </div>
+      )}
     </div>
   );
 }
@@ -120,5 +139,52 @@ export function Stars({ value, size = 'size-4' }) {
         <svg key={i} viewBox="0 0 24 24" className={`${size} ${i <= value ? 'fill-[#E2A53B] text-[#E2A53B]' : 'fill-none text-[#D9D4CA]'}`} stroke="currentColor" strokeWidth="1.8"><path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4 6.5 20.3l1-6.2L3 9.7l6.2-.9L12 3z" /></svg>
       ))}
     </span>
+  );
+}
+
+export function PageHeader({ title, backTo, backLabel = 'Kembali', breadcrumb, aside, description, mobileBelow, centered = false }) {
+  const back = (size) => (
+    <Link
+      to={backTo}
+      aria-label={backLabel}
+      title={backLabel}
+      className={`grid ${size} shrink-0 place-items-center rounded-full border border-cocoa/15 bg-white text-ink shadow-[0_1px_2px_rgba(102,79,73,0.06)] transition-colors hover:border-emerald hover:text-emerald`}
+    >
+      <ArrowLeft className="size-5" aria-hidden="true" />
+    </Link>
+  );
+  return (
+    <>
+      <div className="no-print sticky top-11 z-20 -mx-4 -mt-10 border-b border-cocoa/10 bg-white px-4 pb-3 pt-8 font-brand md:hidden">
+        <div className="grid grid-cols-[40px_minmax(0,1fr)_40px] items-center gap-2">
+          {back('size-10')}
+          <h1 className="truncate text-center text-[17px] font-bold text-ink">{title}</h1>
+          <span aria-hidden="true" />
+        </div>
+      </div>
+      {mobileBelow && <div className="no-print font-brand md:hidden">{mobileBelow}</div>}
+
+      <div className="no-print hidden font-brand md:block">
+        {breadcrumb && <nav className="mb-4 text-[12.5px] text-muted">{breadcrumb}</nav>}
+        {centered ? (
+          <div className="relative text-center">
+            <div className="absolute left-0 top-1">{back('size-11')}</div>
+            <h1 className="text-[36px] font-extrabold tracking-[-0.02em] text-ink">{title}</h1>
+            {description && <p className="mt-1 text-[15px] text-muted">{description}</p>}
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex min-w-0 items-center gap-4">
+                {back('size-11')}
+                <h1 className="text-[34px] font-extrabold leading-tight tracking-[-0.02em] text-ink lg:text-[40px]">{title}</h1>
+              </div>
+              {aside}
+            </div>
+            {description && <p className="mt-2 text-[15px] text-muted">{description}</p>}
+          </>
+        )}
+      </div>
+    </>
   );
 }

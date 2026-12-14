@@ -8,9 +8,9 @@ import Checkout from './pages/Checkout';
 import Pay from './pages/Pay';
 import { OrderStatus, OrdersList, ReceiptPage } from './pages/OrderPages';
 import { Assistant, Login, NotFound, Register } from './pages/AuthPages';
+import LocationPage from './pages/LocationPage';
 import RequireCustomer from './components/RequireCustomer';
 
-// Halaman pengelola dimuat terpisah agar website pelanggan tetap ringan di HP.
 const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'));
 const AdminOrders = lazy(() => import('./pages/admin/AdminOrders'));
 const AdminOrderDetail = lazy(() => import('./pages/admin/AdminOrders').then((m) => ({ default: m.AdminOrderDetail })));
@@ -34,6 +34,7 @@ export default function App() {
               <Route path="pesanan/:code/bayar" element={<RequireCustomer><Pay /></RequireCustomer>} />
               <Route path="pesanan/:code/struk" element={<RequireCustomer><ReceiptPage /></RequireCustomer>} />
               <Route path="asisten" element={<Assistant />} />
+              <Route path="lokasi" element={<LocationPage />} />
               <Route path="masuk" element={<Login />} />
               <Route path="daftar" element={<Register />} />
               <Route path="*" element={<NotFound />} />

@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { BarChart3, Bell, BookOpen, Home, LogOut, Package, Receipt, Settings, Star } from 'lucide-react';
+import { BarChart3, Bell, BookOpen, ExternalLink, Lock, LogOut, Package, Receipt, Settings, Star } from 'lucide-react';
 import { api, rupiah } from '../../api/client';
 import { useApp } from '../../context/AppContext';
-import { Logo } from '../../components/Layout';
 import { PageLoader } from '../../components/ui';
 
 const MENU = [
@@ -14,6 +13,28 @@ const MENU = [
   ['/pengelola/pengaturan', 'Pengaturan', Settings],
   ['/pengelola/panduan', 'Panduan', BookOpen],
 ];
+
+export function useAdminTheme() {
+  useLayoutEffect(() => {
+    document.body.classList.add('admin-ui');
+    return () => document.body.classList.remove('admin-ui');
+  }, []);
+}
+
+export function AdminPageHeader({ title, description, actions, back }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="flex min-w-0 items-center gap-3">
+        {back}
+        <div className="min-w-0">
+          <h1 className="text-[26px] font-extrabold leading-tight tracking-[-0.02em] text-ink md:text-[32px]">{title}</h1>
+          {description && <p className="mt-1 text-[14px] text-muted">{description}</p>}
+        </div>
+      </div>
+      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+    </div>
+  );
+}
 
 function beep() {
   try {
@@ -33,10 +54,15 @@ export function StoreToggle({ open, onChange }) {
     catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
   }
   return (
-    <button onClick={toggle} disabled={busy} aria-label={open ? 'Tutup toko' : 'Buka toko'} className={`flex items-center gap-2.5 rounded-full border py-1.5 pl-3 pr-1.5 text-left ${open ? 'border-[#CFE0D4] bg-pri-50' : 'border-input bg-sand'}`}>
-      <span className={`size-2 rounded-full ${open ? 'bg-[#3FA066]' : 'bg-danger'}`} />
-      <span className="flex flex-col leading-tight"><small className="text-[10px] text-muted">Status toko</small><strong className={`whitespace-nowrap text-xs ${open ? 'text-pri-700' : 'text-rose'}`}>{open ? 'Buka · menerima pesanan' : 'Tutup · pesanan nonaktif'}</strong></span>
-      <span className={`relative h-6 w-10 rounded-full transition-colors ${open ? 'bg-pri' : 'bg-[#C9C4BB]'}`}><span className={`absolute top-[3px] size-[18px] rounded-full bg-white transition-all ${open ? 'left-[19px]' : 'left-[3px]'}`} /></span>
+    <button onClick={toggle} disabled={busy} aria-label={open ? 'Tutup toko' : 'Buka toko'} className="flex items-center gap-2.5 rounded-full border border-cocoa/15 bg-white py-1.5 pl-3.5 pr-1.5 text-left shadow-[0_1px_2px_rgba(102,79,73,0.06)] transition-colors hover:border-emerald/40 disabled:opacity-70">
+      <span className={`size-2 shrink-0 rounded-full ${open ? 'bg-[#2E9E6A]' : 'bg-danger'}`} />
+      <span className="flex flex-col leading-tight">
+        <small className="hidden text-[10.5px] font-medium text-muted sm:block">Status toko</small>
+        <strong className={`whitespace-nowrap text-[12.5px] font-bold ${open ? 'text-emerald' : 'text-danger'}`}>
+          {open ? 'Buka' : 'Tutup'}<span className="hidden sm:inline">{open ? ' · menerima pesanan' : ' · pesanan nonaktif'}</span>
+        </strong>
+      </span>
+      <span className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${open ? 'bg-emerald' : 'bg-[#D8CFCA]'}`}><span className={`absolute top-[3px] size-[18px] rounded-full bg-white shadow-sm transition-all ${open ? 'left-[19px]' : 'left-[3px]'}`} /></span>
     </button>
   );
 }
@@ -48,6 +74,7 @@ export default function AdminLayout() {
   const [summary, setSummary] = useState(null);
   const [ring, setRing] = useState(false);
   const seen = useRef(null);
+  useAdminTheme();
 
   const poll = useCallback(async () => {
     try {
@@ -72,53 +99,72 @@ export default function AdminLayout() {
   }, [toast]);
   useEffect(() => { if (user && user.role === 'admin') { poll(); const iv = setInterval(poll, 10000); return () => clearInterval(iv); } return undefined; }, [user, poll]);
   useEffect(() => { document.title = summary && summary.new_count ? `(${summary.new_count}) Pesanan baru · NANAKOE` : 'Dashboard · NANAKOE'; }, [summary]);
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
 
   if (user === undefined) return <PageLoader />;
   if (!user || user.role !== 'admin') return <Navigate to="/pengelola/masuk" replace />;
   const count = summary ? summary.new_count : 0;
   const active = (to, end) => (end ? pathname === to || pathname.startsWith('/pengelola/pesanan') : pathname.startsWith(to));
+  const initials = user.name.split(' ').map((w) => w[0]).slice(0, 2).join('');
+  const doLogout = async () => { await logout(); nav('/pengelola/masuk'); };
+  const iconBtn = 'relative grid size-11 shrink-0 place-items-center rounded-full transition-colors';
 
   return (
-    <div className="min-h-screen pb-16 lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:bg-[linear-gradient(to_right,#fff_248px,var(--color-bg)_248px)] lg:pb-0">
-      <aside className="sticky top-0 hidden h-screen flex-col gap-1.5 border-r border-line bg-white px-4 py-6 lg:flex">
-        <Link to="/pengelola" className="mb-8"><Logo /></Link>
-        <span className="px-2 text-[11px] uppercase tracking-wide text-muted">Menu</span>
+    <div className="min-h-screen bg-[#FBF8F3] pb-16 font-brand lg:grid lg:grid-cols-[256px_minmax(0,1fr)] lg:pb-0">
+      
+      <aside className="sticky top-0 hidden h-screen flex-col bg-emerald px-4 py-6 text-white lg:flex">
+        <Link to="/pengelola" className="mb-8 px-2">
+          <span className="block text-[24px] font-extrabold leading-none tracking-[-0.02em]">NanaKoe</span>
+          <span className="mt-1.5 block text-[12px] font-medium text-white/60">Dashboard Pengelola</span>
+        </Link>
+        <span className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">Menu</span>
         <nav className="flex flex-col gap-1" aria-label="Menu pengelola">
-          {MENU.map(([to, label, Icon, end]) => (
-            <NavLink key={to} to={to} end={end} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm ${active(to, end) ? 'bg-pri-50 font-medium text-pri-700' : 'hover:bg-bg'}`}>
-              <Icon className="size-[18px]" />{label}
-              {to === '/pengelola' && count > 0 && <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-[#D5627D] px-1.5 text-[11px] font-bold text-white">{count}</span>}
-            </NavLink>
-          ))}
-          <a href="/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-bg"><Home className="size-[18px]" />Lihat website</a>
+          {MENU.map(([to, label, Icon, end]) => {
+            const on = active(to, end);
+            return (
+              <NavLink key={to} to={to} end={end} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] font-semibold transition-colors ${on ? 'bg-white text-emerald shadow-[0_4px_12px_rgba(0,0,0,0.12)]' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}>
+                <Icon className="size-[18px]" />{label}
+                {to === '/pengelola' && count > 0 && <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-rose px-1.5 text-[11px] font-bold text-white">{count}</span>}
+              </NavLink>
+            );
+          })}
+          <a href="/" target="_blank" rel="noopener noreferrer" className="mt-2 flex items-center gap-3 rounded-xl border border-white/15 px-3 py-2.5 text-[14px] font-semibold text-white/80 transition-colors hover:bg-white/10 hover:text-white">
+            <ExternalLink className="size-[18px]" />Lihat website
+          </a>
         </nav>
-        <div className="mt-auto flex items-center gap-2.5 border-t border-line pt-4">
-          <span className="grid size-10 place-items-center rounded-full bg-pri-50 font-semibold text-pri-700">{user.name.split(' ').map((w) => w[0]).slice(0, 2).join('')}</span>
-          <div className="min-w-0 flex-1"><strong className="block truncate text-sm">{user.name}</strong><span className="text-xs text-muted">Pengelola</span></div>
-          <button onClick={async () => { await logout(); nav('/pengelola/masuk'); }} className="grid size-10 place-items-center rounded-full border border-line" aria-label="Keluar"><LogOut className="size-4" /></button>
+        <div className="mt-auto flex items-center gap-2.5 rounded-2xl bg-white/10 p-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-[14px] font-bold text-emerald">{initials}</span>
+          <div className="min-w-0 flex-1"><strong className="block truncate text-[14px]">{user.name}</strong><span className="text-[12px] text-white/60">Pengelola</span></div>
+          <button onClick={doLogout} className="grid size-9 shrink-0 place-items-center rounded-full border border-white/25 transition-colors hover:bg-white/10" aria-label="Keluar"><LogOut className="size-4" /></button>
         </div>
       </aside>
+
       <div className="min-w-0">
-        <header className="sticky top-0 z-20 flex flex-wrap items-center gap-3 border-b border-line bg-bg/95 px-4 py-3 backdrop-blur lg:flex-nowrap lg:px-10 lg:py-4">
-          <Link to="/pengelola" className="lg:hidden"><Logo small /></Link>
-          <div className="ml-auto flex items-center gap-2">
+        
+        <header className="sticky top-0 z-20 flex items-center gap-2 rounded-b-[20px] bg-emerald px-4 py-3 text-white shadow-[0_6px_18px_rgba(30,94,69,0.18)] lg:rounded-none lg:border-b lg:border-cocoa/10 lg:bg-[#FBF8F3]/95 lg:px-10 lg:py-4 lg:text-ink lg:shadow-none lg:backdrop-blur">
+          <Link to="/pengelola" className="mr-auto text-[20px] font-extrabold tracking-[-0.02em] lg:hidden">NanaKoe</Link>
+          <div className="flex items-center gap-2 lg:ml-auto">
             {summary && <StoreToggle open={summary.store_open} onChange={(v) => setSummary((s) => ({ ...s, store_open: v }))} />}
-            <Link to="/pengelola?status=pesanan_masuk" className={`relative grid size-11 place-items-center rounded-full border border-line bg-white ${ring ? 'ring-bell' : ''}`} aria-label={`${count} pesanan baru`}>
-              <Bell className="size-5" />{count > 0 && <span className="absolute right-2 top-2 size-2.5 rounded-full border-2 border-white bg-[#D5627D]" />}
+            <Link to="/pengelola?status=pesanan_masuk" className={`${iconBtn} border border-white/25 hover:bg-white/10 lg:border-cocoa/15 lg:bg-white lg:hover:border-emerald/40 lg:hover:bg-white ${ring ? 'ring-bell' : ''}`} aria-label={`${count} pesanan baru`}>
+              <Bell className="size-5" />{count > 0 && <span className="absolute right-2 top-2 size-2.5 rounded-full border-2 border-white bg-rose" />}
             </Link>
-            <button onClick={async () => { await logout(); nav('/pengelola/masuk'); }} className="grid size-11 place-items-center rounded-full border border-line bg-white lg:hidden" aria-label="Keluar"><LogOut className="size-4" /></button>
+            <button onClick={doLogout} className={`${iconBtn} border border-white/25 hover:bg-white/10 lg:hidden`} aria-label="Keluar"><LogOut className="size-[18px]" /></button>
           </div>
         </header>
         {summary && !summary.store_open && (
-          <div className="mx-4 mt-4 flex gap-3 rounded-xl border border-input bg-sand p-3.5 text-[13px] lg:mx-10"><strong>Toko sedang tutup.</strong><span className="text-muted">Pelanggan tidak bisa memesan. Pesanan yang sudah masuk tetap bisa diproses.</span></div>
+          <div className="mx-4 mt-5 flex items-start gap-3 rounded-2xl border border-cocoa/15 bg-cocoa-50 p-4 text-[13.5px] text-cocoa lg:mx-10">
+            <Lock className="mt-0.5 size-4 shrink-0" />
+            <p><strong className="font-bold">Toko sedang tutup.</strong> <span className="text-cocoa/80">Pelanggan tidak bisa memesan. Pesanan yang sudah masuk tetap bisa diproses.</span></p>
+          </div>
         )}
-        <main className="px-4 py-5 lg:px-10 lg:py-6"><Outlet context={{ refreshSummary: poll }} /></main>
+        <main className="px-4 py-6 lg:px-10 lg:py-8"><Outlet context={{ refreshSummary: poll }} /></main>
       </div>
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-5 border-t border-line bg-white lg:hidden" aria-label="Menu pengelola">
+
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 grid h-16 grid-cols-5 border-t border-cocoa/10 bg-white lg:hidden" aria-label="Menu pengelola">
         {MENU.slice(0, 5).map(([to, label, Icon, end]) => (
-          <NavLink key={to} to={to} end={end} className={`relative flex flex-col items-center justify-center gap-0.5 text-[10.5px] ${active(to, end) ? 'font-semibold text-pri-700' : 'text-muted'}`}>
+          <NavLink key={to} to={to} end={end} className={`relative flex flex-col items-center justify-center gap-0.5 text-[10.5px] ${active(to, end) ? 'font-bold text-emerald' : 'font-medium text-muted'}`}>
             <Icon className="size-5" />{label.split(' ')[0]}
-            {to === '/pengelola' && count > 0 && <span className="absolute right-[calc(50%-22px)] top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#D5627D] px-1 text-[10px] font-bold text-white">{count}</span>}
+            {to === '/pengelola' && count > 0 && <span className="absolute right-[calc(50%-22px)] top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-rose px-1 text-[10px] font-bold text-white">{count}</span>}
           </NavLink>
         ))}
       </nav>

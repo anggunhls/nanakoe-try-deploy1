@@ -131,7 +131,7 @@ export default function ImageEditor({ open, onClose, title, aspect = 4 / 3, outp
         <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={pick} />
         <div className="flex flex-wrap items-center gap-3">
           <Ctrl onClick={() => setZoom((z) => Math.max(minZ, +(z - 0.2).toFixed(2)))} label="Perkecil (zoom out)"><ZoomOut className="size-4" /></Ctrl>
-          <input type="range" min={minZ} max={4} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} disabled={!src} aria-label="Zoom" className="h-2 min-w-32 flex-1 accent-[#3F6B4E]" />
+          <input type="range" min={minZ} max={4} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} disabled={!src} aria-label="Zoom" className="h-2 min-w-32 flex-1 accent-emerald" />
           <Ctrl onClick={() => setZoom((z) => Math.min(4, +(z + 0.2).toFixed(2)))} label="Perbesar (zoom in)"><ZoomIn className="size-4" /></Ctrl>
           <span className="w-12 text-right text-xs text-muted">{Math.round(zoom * 100)}%</span>
         </div>

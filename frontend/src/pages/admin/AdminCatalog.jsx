@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Camera, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { api, mediaUrl, rupiah } from '../../api/client';
 import { useApp } from '../../context/AppContext';
-import { Button, ErrorState, Field, Modal, Notice, PageLoader, Pill, ProductImage } from '../../components/ui';
+import { Button, ErrorState, Field, Modal, Notice, PageLoader, ProductImage } from '../../components/ui';
+import { AdminPageHeader } from './AdminLayout';
 import ImageEditor from '../../components/ImageEditor';
 
 const EMPTY = { name: '', description: '', price: '', category: '', badge: '', serve_hot: false, serve_cold: false, variant_label: '', variants: [], is_available: true };
@@ -51,18 +52,18 @@ function ProductForm({ product, categories, onClose, onSaved }) {
         <Field label="Label (opsional)" hint="Contoh: Andalan, Terlaris, Baru"><input className="input" value={f.badge} onChange={set('badge')} maxLength={20} /></Field>
         {cat && cat.kelompok === 'minuman' && (
           <fieldset className="flex flex-wrap gap-4"><legend className="label mb-1.5">Penyajian</legend>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#3F6B4E]" checked={f.serve_cold} onChange={set('serve_cold')} />Dingin</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#3F6B4E]" checked={f.serve_hot} onChange={set('serve_hot')} />Panas</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-emerald" checked={f.serve_cold} onChange={set('serve_cold')} />Dingin</label>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-emerald" checked={f.serve_hot} onChange={set('serve_hot')} />Panas</label>
           </fieldset>
         )}
-        <fieldset className="flex flex-col gap-2 rounded-2xl border border-line p-4">
+        <fieldset className="flex flex-col gap-2.5 rounded-2xl border border-cocoa/15 p-4">
           <legend className="label px-1">Pilihan varian (opsional) — pelanggan wajib memilih salah satu</legend>
           <input className="input" value={f.variant_label} onChange={set('variant_label')} maxLength={20} placeholder="Nama pilihan, contoh: Rasa / Saus" />
           <div className="flex flex-wrap gap-2">{f.variants.map((v) => <span key={v} className="chip">{v}<button type="button" onClick={() => setF({ ...f, variants: f.variants.filter((x) => x !== v) })} aria-label={`Hapus ${v}`}><X className="size-3.5" /></button></span>)}</div>
           <div className="flex gap-2"><input className="input" value={newVar} onChange={(e) => setNewVar(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addVar(); } }} maxLength={40} placeholder="Tambah pilihan, contoh: Lychee" /><button type="button" className="btn-outline" onClick={addVar}><Plus className="size-4" /></button></div>
         </fieldset>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-[#3F6B4E]" checked={f.is_available} onChange={set('is_available')} />Tersedia untuk dipesan</label>
-        <div className="flex justify-end gap-2 border-t border-line pt-4"><button type="button" className="btn-ghost" onClick={onClose}>Batal</button><Button className="btn-primary" loading={busy}>Simpan</Button></div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-emerald" checked={f.is_available} onChange={set('is_available')} />Tersedia untuk dipesan</label>
+        <div className="flex justify-end gap-2 border-t border-cocoa/10 pt-4"><button type="button" className="btn-ghost" onClick={onClose}>Batal</button><Button className="btn-primary" loading={busy}>Simpan</Button></div>
       </form>
     </Modal>
   );
@@ -84,13 +85,13 @@ function AddonManager({ onClose }) {
       {!list ? <PageLoader /> : (
         <div className="flex flex-col gap-3">
           {list.map((a) => (
-            <div key={a.id} className="flex items-center gap-3 rounded-xl border border-line p-3 text-sm">
-              <div className="flex-1"><strong>{a.name}</strong><div className="text-xs text-muted">{rupiah(a.price)} · untuk {a.applies_to}</div></div>
+            <div key={a.id} className={`flex items-center gap-3 rounded-2xl border p-3.5 text-sm ${a.is_available ? 'border-cocoa/15 bg-white' : 'border-cocoa/10 bg-cocoa-50/60'}`}>
+              <div className="min-w-0 flex-1"><strong className={`font-bold ${a.is_available ? '' : 'text-muted'}`}>{a.name}</strong>{!a.is_available && <span className="ml-2 rounded-full bg-cocoa px-2 py-0.5 text-[10.5px] font-semibold text-white">Habis</span>}<div className="text-xs text-muted"><span className="font-semibold text-emerald">{rupiah(a.price)}</span> · untuk {a.applies_to}</div></div>
               <button className="btn-outline btn-sm" onClick={() => upd(a, { is_available: !a.is_available })}>{a.is_available ? 'Tandai habis' : 'Tandai tersedia'}</button>
-              <button className="grid size-9 place-items-center rounded-full border border-[#F1D3D9] text-danger" aria-label={`Hapus ${a.name}`} onClick={async () => { if (window.confirm(`Hapus add-on ${a.name}?`)) { await api.delete(`/admin/addons/${a.id}`); load(); loadCatalog(); } }}><Trash2 className="size-4" /></button>
+              <button className="grid size-9 shrink-0 place-items-center rounded-full border border-danger/25 text-danger transition-colors hover:bg-[#FBF1EF]" aria-label={`Hapus ${a.name}`} onClick={async () => { if (window.confirm(`Hapus add-on ${a.name}?`)) { await api.delete(`/admin/addons/${a.id}`); load(); loadCatalog(); } }}><Trash2 className="size-4" /></button>
             </div>
           ))}
-          <form onSubmit={add} className="mt-2 grid gap-2 rounded-xl bg-bg p-3 sm:grid-cols-[1fr_110px_120px_auto]">
+          <form onSubmit={add} className="mt-2 grid gap-2 rounded-2xl border border-dashed border-cocoa/20 bg-cocoa-50/50 p-3 sm:grid-cols-[1fr_110px_120px_auto]">
             <input className="input" placeholder="Nama add-on" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={40} required />
             <input className="input" placeholder="Harga" inputMode="numeric" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value.replace(/\D/g, '') })} required />
             <select className="input" value={f.applies_to} onChange={(e) => setF({ ...f, applies_to: e.target.value })}><option value="makanan">Makanan</option><option value="kopi">Kopi</option></select>
@@ -128,34 +129,43 @@ export default function AdminCatalog() {
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="h1">Katalog Produk</h1><p className="text-sm text-muted">{data.products.length} produk · {noPhoto} belum ada foto</p></div>
-        <div className="flex gap-2"><button className="btn-outline" onClick={() => setAddons(true)}>Kelola Add-on</button><button className="btn-primary" onClick={() => setEdit({})}><Plus className="size-4" />Tambah Produk</button></div>
-      </div>
+    <div className="flex flex-col gap-6">
+      <AdminPageHeader
+        title="Katalog Produk"
+        description={`${data.products.length} produk · ${noPhoto} belum ada foto`}
+        actions={<><button className="btn-outline" onClick={() => setAddons(true)}>Kelola Add-on</button><button className="btn-primary" onClick={() => setEdit({})}><Plus className="size-4" />Tambah Produk</button></>}
+      />
       <Notice tone="info">Produk bertanda <strong>Habis</strong> tetap tampil di website tetapi tidak bisa dipesan. Klik ikon kamera untuk mengunggah & mengatur foto (zoom dan geser).</Notice>
-      <nav className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
+      <nav className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 pt-0.5 md:mx-0 md:flex-wrap md:px-0" aria-label="Filter kategori">
         <button className={`chip ${!filter ? 'chip-active' : ''}`} onClick={() => setFilter('')}>Semua</button>
         {data.categories.map((c) => <button key={c.slug} className={`chip ${filter === c.slug ? 'chip-active' : ''}`} onClick={() => setFilter(c.slug)}>{c.label}</button>)}
       </nav>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {list.map((p) => (
-          <article key={p.id} className={`card flex gap-3 p-3 ${!p.is_available ? 'bg-[#FCFBF9]' : ''}`}>
-            <button onClick={() => setPhoto(p)} className="group relative shrink-0 overflow-hidden rounded-xl" aria-label={`Atur foto ${p.name}`}>
-              <ProductImage src={mediaUrl(p.image_url)} name={p.name} kelompok={p.kelompok} className={`size-24 ${!p.is_available ? 'grayscale' : ''}`} />
+          <article key={p.id} className={`flex flex-col gap-3 rounded-2xl border p-4 shadow-[0_1px_2px_rgba(102,79,73,0.06)] ${p.is_available ? 'border-cocoa/10 bg-white' : 'border-cocoa/10 bg-[#FDFBF8]'}`}>
+            <div className="flex flex-1 gap-3.5">
+            <button onClick={() => setPhoto(p)} className="group relative shrink-0 self-start overflow-hidden rounded-xl" aria-label={`Atur foto ${p.name}`}>
+              <ProductImage src={mediaUrl(p.image_url)} name={p.name} kelompok={p.kelompok} tone="brand" className={`size-[84px] bg-cocoa-50 ${!p.is_available ? 'opacity-70 grayscale' : ''}`} />
               <span className="absolute inset-0 grid place-items-center bg-black/35 text-white opacity-0 transition group-hover:opacity-100 group-focus:opacity-100"><Camera className="size-6" /></span>
-              {!p.image_url && <span className="absolute bottom-1 left-1 right-1 rounded-md bg-white/90 py-0.5 text-center text-[10px] text-ink">+ Foto</span>}
+              {!p.image_url && <span className="absolute bottom-1.5 left-1.5 right-1.5 rounded-full bg-white/95 py-0.5 text-center text-[10.5px] font-semibold text-emerald">+ Foto</span>}
             </button>
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <div className="flex items-start justify-between gap-2"><strong className="text-sm leading-snug">{p.name}</strong><Pill tone={p.is_available ? 'green' : 'gray'}>{p.is_available ? 'Tersedia' : 'Habis'}</Pill></div>
-              <span className="text-xs text-muted">{p.category_label}{p.variants.length ? ` · ${p.variants.length} ${p.variant_label.toLowerCase()}` : ''}{p.serve_hot || p.serve_cold ? ` · ${[p.serve_cold && 'dingin', p.serve_hot && 'panas'].filter(Boolean).join('/')}` : ''}</span>
-              <p className={`line-clamp-2 text-xs ${p.description ? 'text-muted' : 'italic text-[#B0AAA0]'}`}>{p.description || 'Belum ada deskripsi'}</p>
-              <strong className="price text-sm">{rupiah(p.price)}</strong>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                <button className="btn-outline btn-sm" onClick={() => toggle(p)}>{p.is_available ? 'Tandai Habis' : 'Tandai Tersedia'}</button>
-                <button className="btn-outline btn-sm" onClick={() => setEdit(p)}><Pencil className="size-3.5" />Ubah</button>
-                <button className="grid size-9 place-items-center rounded-full border border-[#F1D3D9] text-danger" onClick={() => remove(p)} aria-label={`Hapus ${p.name}`}><Trash2 className="size-4" /></button>
+              <div className="flex items-start justify-between gap-2">
+                <strong className={`text-[14.5px] font-bold leading-snug ${p.is_available ? 'text-ink' : 'text-muted'}`}>{p.name}</strong>
+                {p.is_available
+                  ? <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald/10 px-2.5 py-0.5 text-[11.5px] font-semibold text-emerald"><span className="size-1.5 rounded-full bg-current" />Tersedia</span>
+                  : <span className="shrink-0 rounded-full bg-cocoa px-2.5 py-0.5 text-[11.5px] font-semibold text-white">Habis</span>}
               </div>
+              <span className="text-xs text-muted">{p.category_label}{p.variants.length ? ` · ${p.variants.length} ${p.variant_label.toLowerCase()}` : ''}{p.serve_hot || p.serve_cold ? ` · ${[p.serve_cold && 'dingin', p.serve_hot && 'panas'].filter(Boolean).join('/')}` : ''}</span>
+              <p className={`line-clamp-2 text-[12.5px] leading-relaxed ${p.description ? 'text-muted' : 'italic text-muted/60'}`}>{p.description || 'Belum ada deskripsi'}</p>
+              <strong className="text-[15px] font-extrabold text-emerald">{rupiah(p.price)}</strong>
+            </div>
+            </div>
+            
+            <div className="flex items-center gap-1.5 border-t border-cocoa/10 pt-3">
+              <button className="btn-outline btn-sm" onClick={() => toggle(p)}>{p.is_available ? 'Tandai Habis' : 'Tandai Tersedia'}</button>
+              <button className="btn-outline btn-sm" onClick={() => setEdit(p)}><Pencil className="size-3.5" />Ubah</button>
+              <button className="ml-auto grid size-9 shrink-0 place-items-center rounded-full border border-danger/25 text-danger transition-colors hover:bg-[#FBF1EF]" onClick={() => remove(p)} aria-label={`Hapus ${p.name}`}><Trash2 className="size-4" /></button>
             </div>
           </article>
         ))}

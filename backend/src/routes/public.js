@@ -14,7 +14,6 @@ const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: config.isTest ? 100
 
 const phone = Joi.string().trim().max(20).custom((v, h) => normalizePhone(v) || h.error('any.invalid')).messages({ 'any.invalid': 'Nomor WhatsApp tidak valid (contoh: 0812 3456 7890).', 'string.empty': 'Nomor WhatsApp wajib diisi.' });
 
-/* ---------------- Auth ---------------- */
 const DUMMY = bcrypt.hashSync('nanakoe-dummy', 10);
 const publicUser = (u) => u && { id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role };
 
@@ -44,7 +43,6 @@ r.post('/auth/login', limiter, validate(Joi.object({ email: Joi.string().trim().
 r.post('/auth/logout', asyncH(async (req, res) => { await destroySession(req, res); res.json({ data: { ok: true } }); }));
 r.get('/auth/me', (req, res) => res.json({ data: publicUser(req.user) }));
 
-/* ---------------- Katalog (publik) ---------------- */
 const PUBLIC_SETTINGS = ['store_open', 'cafe_name', 'tagline', 'address', 'hours_text', 'whatsapp', 'instagram', 'halal', 'logo_id', 'hero_id'];
 
 async function publicSettings() {
@@ -58,13 +56,17 @@ async function publicSettings() {
   out.logo_url = s.logo_id ? `/api/v1/media/${s.logo_id}` : null;
   out.hero_url = s.hero_id ? `/api/v1/media/${s.hero_id}` : null;
 
-  // Mengambil maksimal 3 foto utama beranda.
   out.hero_images = (s.hero_ids || '')
     .split(',')
     .filter(Boolean)
     .map((id) => ({
       url: `/api/v1/media/${id}`
     }));
+  out.footer_images = (s.footer_ids || '')
+    .split(',')
+    .filter(Boolean)
+    .map((id) => ({ url: `/api/v1/media/${id}` }));
+  try { out.socials = JSON.parse(s.socials || '[]'); } catch { out.socials = []; }
 
   return out;
 }
@@ -99,7 +101,6 @@ r.get('/media/:id', asyncH(async (req, res) => {
   if (!Number.isInteger(id) || id < 1) throw bad('ID tidak valid.');
   const m = await db.get('SELECT mime, data FROM media WHERE id = ?', [id]);
   if (!m) throw notFound('Gambar tidak ditemukan.');
-  // Gambar tidak pernah diubah (upload baru = id baru) → aman di-cache lama.
   res.set({ 'Content-Type': m.mime, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "default-src 'none'" });
   res.send(Buffer.from(m.data));
 }));

@@ -4,7 +4,6 @@ const path = require('node:path');
 const { createClient } = require('@libsql/client');
 const config = require('./config');
 
-// libSQL: file lokal saat pengembangan (file:...), Turso saat online (libsql://...). Kode sama.
 if (config.db.url.startsWith('file:')) fs.mkdirSync(path.dirname(config.db.url.slice(5)), { recursive: true });
 const client = createClient({ url: config.db.url, authToken: config.db.authToken });
 
@@ -171,15 +170,15 @@ const DEFAULT_SETTINGS = {
   halal: 'Halal Indonesia ID35410024842030725',
   logo_id: '', logo_source_id: '', logo_crop: '',
   hero_id: '', hero_source_id: '', hero_crop: '',
+  socials: '[{"platform":"tiktok","value":"@nanakoe.surabaya"}]',
+  footer_ids: '', footer_source_ids: '', footer_crops: '',
 };
 
-/* ---------- helper query ---------- */
 const norm = (v) => (typeof v === 'bigint' ? Number(v) : v);
 const toObj = (row, columns) => Object.fromEntries(columns.map((c) => [c, norm(row[c])]));
 async function all(sql, args = []) { const r = await client.execute({ sql, args }); return r.rows.map((row) => toObj(row, r.columns)); }
 async function get(sql, args = []) { return (await all(sql, args))[0] || null; }
 async function run(sql, args = []) { const r = await client.execute({ sql, args }); return { changes: r.rowsAffected, id: norm(r.lastInsertRowid) }; }
-/** Transaksi: fn menerima objek {all,get,run}; commit jika sukses, rollback jika error. */
 async function tx(fn) {
   const t = await client.transaction('write');
   const h = {

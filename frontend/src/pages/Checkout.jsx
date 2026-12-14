@@ -1,12 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { Minus, Plus, Store, Trash2, Truck, User } from 'lucide-react';
+import { Minus, Plus, ShoppingBag, Store, Trash2, Motorbike, User } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { api, displayPhone, mediaUrl, rupiah, waLink } from '../api/client';
-import { Button, Empty, Field, Notice, PageLoader, ProductImage } from '../components/ui';
+import { Button, Field, FullPageMessage, Notice, PageHeader, PageLoader, ProductImage } from '../components/ui';
 
-export function Steps({ step }) {
+export function Steps({ step, mobile = false }) {
   const items = ['Keranjang', 'Pembayaran', 'Status Pesanan'];
+  if (mobile) {
+    return (
+      <ol className="flex items-center px-1" aria-label="Langkah pemesanan">
+        {items.map((t, i) => (
+          <li key={t} className={`flex items-center ${i < items.length - 1 ? 'flex-1' : ''}`} aria-current={i + 1 === step ? 'step' : undefined}>
+            <span title={t} className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold ${i + 1 <= step ? 'bg-pri-700 text-white' : 'border border-line bg-white text-muted'}`}>{i + 1 < step ? '✓' : i + 1}</span>
+            <span className="sr-only">{t}</span>
+            {i < items.length - 1 && <span aria-hidden="true" className={`mx-2 h-0.5 flex-1 rounded-full ${i + 1 < step ? 'bg-pri-700' : 'bg-line'}`} />}
+          </li>
+        ))}
+      </ol>
+    );
+  }
   return (
     <ol className="hidden items-center gap-3 text-[13px] text-muted md:flex" aria-label="Langkah pemesanan">
       {items.map((t, i) => (
@@ -64,13 +77,27 @@ export default function Checkout() {
   }
 
   if (!cartView.lines.length) {
-    return <Empty action={<Link to="/#menu" className="btn-primary">Lihat Menu</Link>}><p>Keranjangmu masih kosong.</p></Empty>;
+    return (
+      <FullPageMessage
+        visual={<span className="grid size-24 place-items-center rounded-full bg-emerald/10 text-emerald"><ShoppingBag className="size-10" /></span>}
+        title="Keranjangmu masih kosong"
+        actions={<Link to="/#menu" className="btn-primary px-7">Lihat menu</Link>}
+      >
+        Tambahkan menu favoritmu dulu, lalu lanjutkan pemesanan di sini.
+      </FullPageMessage>
+    );
   }
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-5">
-      <nav className="text-[12.5px] text-muted"><Link to="/" className="hover:text-pri">Menu</Link> / <span className="text-ink">Keranjang</span></nav>
-      <div className="flex flex-wrap items-end justify-between gap-3"><h1 className="h1">Keranjang &amp; Pemesanan</h1><Steps step={1} /></div>
+      <PageHeader
+        title="Keranjang & Pemesanan"
+        backTo="/#menu"
+        backLabel="Kembali ke menu"
+        breadcrumb={<><Link to="/#menu" className="hover:text-emerald">Menu</Link> / <span className="text-ink">Keranjang</span></>}
+        aside={<Steps step={1} />}
+        mobileBelow={<Steps step={1} mobile />}
+      />
       {!s.store_open && <Notice tone="closed" title="Cafe sedang tutup">Pesanan belum bisa dibuat sampai cafe buka.</Notice>}
       {formError && <Notice tone="error">{formError}</Notice>}
 
@@ -80,9 +107,12 @@ export default function Checkout() {
             <div className="mb-2 flex items-center justify-between"><h2 className="h3">Pesananmu</h2><Link to="/#menu" className="flex items-center gap-1 text-[13px] font-semibold text-pri"><Plus className="size-4" />Tambah menu lain</Link></div>
             {cartView.lines.map((l) => (
               <div key={l.key} className="flex flex-wrap items-center gap-3 border-t border-line py-3">
-                <ProductImage src={l.product && mediaUrl(l.product.image_url)} name={l.product ? l.product.name : ''} kelompok={l.product && l.product.kelompok} className="size-16 shrink-0 rounded-xl" />
+                <div className="relative shrink-0">
+                  <ProductImage src={l.product && mediaUrl(l.product.image_url)} name={l.product ? l.product.name : ''} kelompok={l.product && l.product.kelompok} tone="brand" className={`size-16 rounded-xl ${l.missing || l.unavailable ? 'opacity-60 grayscale' : ''}`} />
+                  {(l.missing || l.unavailable) && <span className="absolute -left-1.5 -top-1.5 rounded-full bg-cocoa px-2 py-0.5 text-[10px] font-semibold text-white">Habis</span>}
+                </div>
                 <div className="min-w-[140px] flex-1">
-                  <strong className="text-sm">{l.product ? l.product.name : 'Menu tidak tersedia'}</strong>
+                  <strong className={`text-sm ${l.missing || l.unavailable ? 'text-muted' : ''}`}>{l.product ? l.product.name : 'Menu tidak tersedia'}</strong>
                   <div className="text-xs text-muted">{[l.variant && l.variant.label, l.temperature, ...(l.addons || []).map((a) => `+ ${a.name}`)].filter(Boolean).join(' · ')}</div>
                   <div className="price text-sm">{rupiah(l.unit)}</div>
                   {(l.missing || l.unavailable) && <span className="text-xs text-danger">Sedang habis — hapus dari keranjang</span>}
@@ -90,9 +120,9 @@ export default function Checkout() {
                 <div className="flex items-center gap-2 rounded-full border border-line p-1">
                   <button type="button" onClick={() => setQty(l.key, l.qty - 1)} className="grid size-8 place-items-center rounded-full" aria-label="Kurangi"><Minus className="size-4" /></button>
                   <span className="w-5 text-center font-semibold">{l.qty}</span>
-                  <button type="button" onClick={() => setQty(l.key, l.qty + 1)} className="grid size-8 place-items-center rounded-full bg-pri text-white" aria-label="Tambah"><Plus className="size-4" /></button>
+                  <button type="button" onClick={() => setQty(l.key, l.qty + 1)} disabled={l.missing || l.unavailable} className="grid size-8 place-items-center rounded-full bg-pri text-white disabled:bg-cocoa-50 disabled:text-cocoa/40" aria-label="Tambah"><Plus className="size-4" /></button>
                 </div>
-                <button type="button" onClick={() => setQty(l.key, 0)} className="grid size-10 place-items-center rounded-full border border-[#F1D3D9] text-danger" aria-label="Hapus"><Trash2 className="size-4" /></button>
+                <button type="button" onClick={() => setQty(l.key, 0)} className="grid size-10 place-items-center rounded-full border border-danger/25 text-danger transition-colors hover:bg-danger/5" aria-label="Hapus"><Trash2 className="size-4" /></button>
               </div>
             ))}
           </section>
@@ -108,9 +138,9 @@ export default function Checkout() {
           <section className="card flex flex-col gap-4 p-5 md:p-6">
             <h2 className="h3">Metode Pengambilan</h2>
             <div className="grid gap-3 sm:grid-cols-2" role="radiogroup">
-              {[['pickup', 'Pickup di cafe', `Ambil sendiri di ${s.cafe_name}`, Store], ['delivery', 'Delivery', 'Diantar kurir yang dipesankan cafe · ongkir COD', Truck]].map(([k, t, d, Icon]) => (
+              {[['pickup', 'Pickup di cafe', `Ambil sendiri di ${s.cafe_name}`, Store], ['delivery', 'Delivery', 'Diantar kurir yang dipesankan cafe · ongkir COD', Motorbike]].map(([k, t, d, Icon]) => (
                 <label key={k} className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-4 ${f.method === k ? 'border-pri bg-pri-50 ring-1 ring-pri' : 'border-input bg-white'}`}>
-                  <input type="radio" name="method" value={k} checked={f.method === k} onChange={set('method')} className="size-4 accent-[#3F6B4E]" />
+                  <input type="radio" name="method" value={k} checked={f.method === k} onChange={set('method')} className="size-4 accent-emerald" />
                   <Icon className="size-5 text-pri" /><span><strong className="block text-sm">{t}</strong><small className="text-xs text-muted">{d}</small></span>
                 </label>
               ))}
