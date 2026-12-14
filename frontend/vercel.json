@@ -4,7 +4,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://GANTI-URL-BACKEND.onrender.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://nanakoe-try-deploy1.vercel.app/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
