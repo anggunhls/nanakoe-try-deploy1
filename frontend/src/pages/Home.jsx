@@ -132,41 +132,66 @@ function MenuCard({ p, storeOpen, onOpen }) {
 }
 
 const METODE = [
-  { icon: Motorbike, label: 'Delivery COD', title: 'Delivery (COD)', desc: 'Pesanan diantar ke alamat tujuan dan ongkir dibayar tunai ke kurir saat pesanan diterima.' },
-  { icon: Store, label: 'Pickup', title: 'Pickup', desc: 'Pesan secara online dan ambil langsung pesananmu di Nanakoe Café.' },
+  { icon: Motorbike, img: '/metode/delivery.webp', title: 'Delivery (COD)', desc: 'Pesanan diantar ke alamat tujuan dan ongkir dibayar tunai ke kurir saat pesanan diterima.' },
+  { icon: Store, img: '/metode/pickup.webp', title: 'Pickup', desc: 'Pesan secara online dan ambil langsung pesananmu di Nanakoe Café.' },
 ];
+const METODE_MS = 2000;
 
 function MethodSection() {
+  const [active, setActive] = useState(0);
+  const [hold, setHold] = useState(false);
+  const [broken, setBroken] = useState({});
+  const [reduce] = useState(() => typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  useEffect(() => {
+    if (hold || reduce) return undefined;
+    const timer = setTimeout(() => setActive((i) => (i + 1) % METODE.length), METODE_MS);
+    return () => clearTimeout(timer);
+  }, [active, hold, reduce]);
+
+  const focusCard = (i) => { setActive(i); setHold(true); };
+
   return (
     <section aria-labelledby="metode-judul" className="bg-[#FBF8F3] font-brand">
       <div className="mx-auto w-full max-w-7xl px-4 pt-14 md:px-8 md:pt-20">
-        <div className="grid gap-8 rounded-3xl border border-emerald/50 bg-white p-6 shadow-[0_1px_2px_rgba(102,79,73,0.06)] sm:p-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:gap-0 lg:p-12">
-          <div className="lg:pr-12">
+        <div className="grid gap-8 rounded-3xl border border-emerald/50 bg-white p-6 shadow-[0_1px_2px_rgba(102,79,73,0.06)] sm:p-8 lg:grid-cols-[0.75fr_1.6fr] lg:items-center lg:gap-12 lg:p-12">
+          <div>
             <h2 id="metode-judul" className="text-[28px] font-extrabold tracking-[-0.02em] text-ink md:text-[36px]">Metode Pengambilan</h2>
-            <span aria-hidden="true" className="mt-3 block h-1 w-16 rounded-full bg-emerald" />
-            <div className="mt-8 grid max-w-sm grid-cols-[1fr_auto_1fr] items-center gap-3 md:mt-10">
-              {METODE.map(({ icon: Icon, label }, i) => [
-                i === 1 && <span key="atau" className="pb-7 text-[14px] font-medium italic text-muted">atau</span>,
-                <div key={label} className="flex flex-col items-center gap-3 text-center">
-                  <Icon className="size-12 text-emerald md:size-14" strokeWidth={1.2} aria-hidden="true" />
-                  <span className="text-[14px] font-semibold text-ink md:text-[15px]">{i + 1}. {label}</span>
-                </div>,
-              ])}
-            </div>
+            <span aria-hidden="true" className="mt-4 block h-1.5 w-20 rounded-full bg-emerald" />
           </div>
 
-          <ol className="relative flex flex-col gap-7 border-t border-cocoa/10 pt-8 lg:border-l lg:border-t-0 lg:py-2 lg:pl-12">
-            <span aria-hidden="true" className="absolute bottom-0 left-[15px] top-[48px] w-px bg-emerald/30 lg:left-[63px] lg:top-[24px]" />
-            <span aria-hidden="true" className="absolute bottom-0 left-[12px] size-[7px] rounded-full bg-emerald/50 lg:left-[60px]" />
-            {METODE.map(({ title, desc }, i) => (
-              <li key={title} className="relative grid grid-cols-[31px_1fr] gap-4">
-                <span className="grid size-[31px] place-items-center rounded-full bg-emerald text-[14px] font-bold text-white">{i + 1}</span>
-                <div className={i === METODE.length - 1 ? 'pb-6' : ''}>
-                  <h3 className="text-[16px] font-bold leading-[31px] text-ink md:text-[17px]">{title}</h3>
-                  <p className="mt-1 max-w-md text-[14px] leading-relaxed text-muted md:text-[15px]">{desc}</p>
-                </div>
-              </li>
-            ))}
+          <ol className="grid gap-5 sm:grid-cols-2">
+            {METODE.map(({ icon: Icon, img, title, desc }, i) => {
+              const on = reduce || active === i;
+              return (
+                <li
+                  key={title}
+                  tabIndex={0}
+                  onMouseEnter={() => focusCard(i)}
+                  onMouseLeave={() => setHold(false)}
+                  onFocus={() => focusCard(i)}
+                  onBlur={() => setHold(false)}
+                  onClick={() => setActive(i)}
+                  aria-current={!reduce && active === i ? 'true' : undefined}
+                  className={`cursor-pointer rounded-2xl border-2 bg-white p-3 transition-all duration-500 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40 ${on ? 'scale-100 border-emerald opacity-100' : 'scale-[0.94] border-cocoa/10 opacity-60'}`}
+                >
+                  <div className="aspect-[4/3] overflow-hidden rounded-xl bg-cocoa-50">
+                    {broken[i] ? (
+                      <div className="grid size-full place-items-center text-emerald"><Icon className="size-14" strokeWidth={1.2} aria-hidden="true" /></div>
+                    ) : (
+                      <img src={img} alt={title} loading="lazy" onError={() => setBroken((b) => ({ ...b, [i]: true }))} className="size-full object-cover" />
+                    )}
+                  </div>
+                  <div className="mt-4 flex gap-3 px-1 pb-1">
+                    <span className={`grid size-[31px] shrink-0 place-items-center rounded-full text-[14px] font-bold transition-colors duration-500 ${on ? 'bg-emerald text-white' : 'bg-cocoa-50 text-cocoa'}`}>{i + 1}</span>
+                    <div>
+                      <h3 className="text-[16px] font-bold leading-[31px] text-ink md:text-[17px]">{title}</h3>
+                      <p className="mt-1 text-[14px] leading-relaxed text-muted">{desc}</p>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
           </ol>
         </div>
       </div>
