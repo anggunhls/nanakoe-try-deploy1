@@ -5,7 +5,7 @@ const bcrypt = require('bcryptjs');
 const rateLimit = require('express-rate-limit');
 const db = require('../db');
 const config = require('../config');
-const { scheduleSlots, normalizePhone, isOpenNow } = require('../lib/util');
+const { scheduleSlots, normalizePhone, isOpenNow, hoursText } = require('../lib/util');
 const { validate, asyncH, createSession, destroySession, ApiError, notFound, bad } = require('../middleware/http');
 
 const r = express.Router();
@@ -51,6 +51,7 @@ async function publicSettings() {
 
   out.store_open = s.store_open === '1';
   out.open_now = isOpenNow(s);
+  out.hours_text = hoursText(s);
   out.open_time = s.open_time;
   out.close_time = s.close_time;
   out.logo_url = s.logo_id ? `/api/v1/media/${s.logo_id}` : null;

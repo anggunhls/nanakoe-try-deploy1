@@ -8,6 +8,7 @@ import ImageEditor from '../../components/ImageEditor';
 import { AdminPageHeader } from './AdminLayout';
 import SocialIcon from '../../components/SocialIcon';
 import { SOCIAL_PLATFORMS } from '../../lib/socials';
+import { hoursText } from '../../lib/hours';
 
 const DAYS = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const cardCls = 'rounded-2xl border border-cocoa/10 bg-white shadow-[0_1px_2px_rgba(102,79,73,0.06)]';
@@ -49,7 +50,7 @@ export function AdminSettings() {
   const [slot, setSlot] = useState(null);
   const load = useCallback(() => api.get('/admin/settings').then((d) => {
     setS(d);
-    setF({ cafe_name: d.cafe_name, tagline: d.tagline, address: d.address, hours_text: d.hours_text, open_days: d.open_days.split(',').map(Number), open_time: d.open_time, close_time: d.close_time, whatsapp: displayPhone(d.whatsapp), instagram: d.instagram, halal: d.halal, socials: (d.socials || []).map((x) => ({ platform: x.platform, value: x.value })) });
+    setF({ cafe_name: d.cafe_name, tagline: d.tagline, address: d.address, open_days: d.open_days.split(',').map(Number), open_time: d.open_time, close_time: d.close_time, whatsapp: displayPhone(d.whatsapp), instagram: d.instagram, halal: d.halal, socials: (d.socials || []).map((x) => ({ platform: x.platform, value: x.value })) });
   }).catch((e) => toast(e.message, 'error')), [toast]);
   useEffect(() => { load(); }, [load]);
   if (!s || !f) return <PageLoader />;
@@ -183,7 +184,11 @@ export function AdminSettings() {
         <div className="grid gap-4 md:grid-cols-3">
           <Field label="Jam buka"><input type="time" className="input" value={f.open_time} onChange={set('open_time')} /></Field>
           <Field label="Jam tutup" error={errors.close_time}><input type="time" className="input" value={f.close_time} onChange={set('close_time')} /></Field>
-          <Field label="Teks jam buka di website" error={errors.hours_text}><input className="input" value={f.hours_text} onChange={set('hours_text')} maxLength={60} /></Field>
+          <div className="flex flex-col gap-1.5">
+            <span className="label">Tampil di website</span>
+            <p className="flex min-h-11 items-center rounded-xl border border-cocoa/10 bg-cocoa-50 px-3.5 text-sm font-semibold text-ink" aria-live="polite">{hoursText(f.open_days, f.open_time, f.close_time)}</p>
+            <small className="text-xs text-muted">Otomatis mengikuti hari dan jam buka.</small>
+          </div>
         </div>
         <Button className="btn-primary self-start" loading={busy}>Simpan pengaturan</Button>
       </form>

@@ -165,7 +165,7 @@ const DEFAULT_SETTINGS = {
   open_days: '0,1,2,3,4,5,6',
   open_time: '09:00',
   close_time: '20:00',
-  whatsapp: process.env.CAFE_WHATSAPP || '6281234567890',
+  whatsapp: process.env.CAFE_WHATSAPP || '6281232328892',
   instagram: '@nanakoe_surabaya',
   halal: 'Halal Indonesia ID35410024842030725',
   logo_id: '', logo_source_id: '', logo_crop: '',
@@ -193,6 +193,7 @@ async function runMigrate() {
   await client.execute('PRAGMA foreign_keys = ON');
   await client.executeMultiple(SCHEMA);
   await client.batch(Object.entries(DEFAULT_SETTINGS).map(([k, v]) => ({ sql: 'INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', args: [k, v] })), 'write');
+  await client.execute({ sql: "UPDATE settings SET value = ? WHERE key = 'whatsapp' AND value = '6281234567890'", args: [DEFAULT_SETTINGS.whatsapp] });
 }
 
 let migrating = null;

@@ -10,7 +10,6 @@ const http = require('node:http');
 const fs = require('node:fs');
 const request = require('supertest');
 
-// Layanan AI tiruan (agar tes tidak bergantung pada FastAPI/Gemini)
 let aiUp = true;
 const ai = http.createServer((req, res) => {
   let body = '';
@@ -188,7 +187,6 @@ test('unggah foto produk: hasil edit + foto asli + posisi crop tersimpan di data
   assert.equal(r.body.data.image_crop.zoom, 1.8);
   const img = await request(app).get(r.body.data.image_url);
   assert.equal(img.headers['content-type'], 'image/png');
-  // edit ulang tanpa kirim foto asli → foto asli lama tetap dipakai
   r = await a.post(`/api/v1/admin/products/${p.id}/image`).set(H).attach('image', png, { filename: 'c.png', contentType: 'image/png' }).field('crop', JSON.stringify({ x: 0, y: 0, zoom: 2.5, aspect: 1 }));
   assert.equal(r.status, 200);
   assert.ok(r.body.data.image_source_url);
@@ -226,6 +224,22 @@ test('callback Duitku: signature MD5 diverifikasi', () => {
   assert.equal(_duitku.verifyCallback({ ...b, signature: 'salah' }), false);
   assert.equal(_duitku.verifyCallback({ ...b, signature: md5('DXXXX89000NNK-1KEY123') }), true);
   assert.equal(_duitku.verifyCallback({ ...b, merchantCode: 'LAIN', signature: md5('LAIN89000NNK-1KEY123') }), false);
+});
+
+test('callback Duitku: signature HMAC-SHA256 versi 1 dan 2 diterima', () => {
+  const { _duitku, hmac } = require('../src/payment');
+  config.duitku.merchantCode = 'DXXXX'; config.duitku.apiKey = 'KEY123';
+  const b = { merchantCode: 'DXXXX', amount: '89000', merchantOrderId: 'NNK-1', resultCode: '00', reference: 'REF1', paymentCode: 'SP', publisherOrderId: 'PUB1' };
+  assert.equal(_duitku.verifyCallback({ ...b, signature: hmac('DXXXX89000NNK-1', 'KEY123') }), true);
+  assert.equal(_duitku.verifyCallback({ ...b, signature: hmac('DXXXX89000NNK-1REF1SP00PUB1', 'KEY123') }), true);
+  assert.equal(_duitku.verifyCallback({ ...b, signature: hmac('DXXXX89000NNK-1', 'KUNCI-LAIN') }), false);
+});
+
+test('teks jam buka mengikuti hari dan jam buka', () => {
+  const { hoursText } = require('../src/lib/util');
+  assert.equal(hoursText({ open_days: '0,1,2,3,4,5,6', open_time: '09:00', close_time: '20:00' }), 'Setiap hari · 09.00–20.00 WIB');
+  assert.equal(hoursText({ open_days: '1,2,3,4,5,6', open_time: '10:00', close_time: '21:30' }), 'Senin–Sabtu · 10.00–21.30 WIB');
+  assert.equal(hoursText({ open_days: '6,0', open_time: '09:00', close_time: '20:00' }), 'Sabtu, Minggu · 09.00–20.00 WIB');
 });
 
 test('callback tanpa signature valid ditolak', async () => {

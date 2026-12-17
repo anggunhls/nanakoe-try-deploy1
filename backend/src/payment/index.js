@@ -2,12 +2,6 @@
 const crypto = require('node:crypto');
 const config = require('../config');
 
-/**
- * Metode pembayaran yang ditawarkan ke pelanggan.
- * Kode metode mengikuti dokumentasi Duitku (PERLU DICEK ulang di dashboard/dokumentasi Duitku
- * akun kalian — metode yang aktif bisa berbeda per merchant). Bisa diganti lewat DUITKU_METHODS.
- * Format DUITKU_METHODS: "SP:qris:QRIS,BC:va:BCA,I1:va:BNI,BR:va:BRI,M2:va:Mandiri"
- */
 const DEFAULT_METHODS = 'SP:qris:QRIS,BC:va:BCA Virtual Account,I1:va:BNI Virtual Account,BR:va:BRI Virtual Account,M2:va:Mandiri Virtual Account';
 const METHODS = (process.env.DUITKU_METHODS || DEFAULT_METHODS).split(',').map((s) => {
   const [code, type, ...label] = s.split(':');
@@ -15,9 +9,9 @@ const METHODS = (process.env.DUITKU_METHODS || DEFAULT_METHODS).split(',').map((
 });
 
 const md5 = (s) => crypto.createHash('md5').update(s).digest('hex');
+const hmac = (s, key) => crypto.createHmac('sha256', String(key)).update(s).digest('hex');
 const safeEq = (a, b) => { const x = Buffer.from(String(a)); const y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
-/* ---------------- Simulator (pengembangan & demo, TANPA uang sungguhan) ---------------- */
 const simulator = {
   name: 'simulator',
   async createTransaction({ order, method, merchantOrderId }) {
@@ -30,7 +24,6 @@ const simulator = {
   verifyCallback() { return false; },
 };
 
-/* ---------------- Duitku (API v2) ---------------- */
 const duitku = {
   name: 'duitku',
   base() { return config.duitku.sandbox ? 'https://sandbox.duitku.com' : 'https://passport.duitku.com'; },
@@ -39,7 +32,6 @@ const duitku = {
     const data = await res.json().catch(() => ({}));
     return { ok: res.ok, data };
   },
-  /** Inquiry: signature = MD5(merchantCode + merchantOrderId + paymentAmount + apiKey) */
   async createTransaction({ order, method, merchantOrderId, email }) {
     const { merchantCode, apiKey } = config.duitku;
     const minutesLeft = Math.max(1, Math.round((new Date(order.payment_deadline).getTime() - Date.now()) / 60000));
@@ -62,20 +54,24 @@ const duitku = {
     if (data.statusCode !== '00') throw new Error(`Duitku menolak transaksi (${data.statusMessage || data.Message || 'tidak diketahui'}).`);
     return { reference: data.reference, paymentUrl: data.paymentUrl, vaNumber: data.vaNumber || null, qrString: data.qrString || null };
   },
-  /** Cek status: signature = MD5(merchantCode + merchantOrderId + apiKey). statusCode "00" = sukses. */
   async checkStatus(merchantOrderId) {
     const { merchantCode, apiKey } = config.duitku;
-    const { data } = await this.post('/webapi/api/merchant/transactionStatus', { merchantCode, merchantOrderId, signature: md5(merchantCode + merchantOrderId + apiKey) });
-    if (!data || !data.statusCode) return null;
-    return { paid: data.statusCode === '00', canceled: data.statusCode === '02', amount: Math.round(Number(data.amount)), reference: data.reference };
+    const signatures = [hmac(merchantCode + merchantOrderId, apiKey), md5(merchantCode + merchantOrderId + apiKey)];
+    for (const signature of signatures) {
+      const { data } = await this.post('/webapi/api/merchant/transactionStatus', { merchantCode, merchantOrderId, signature });
+      if (data && data.statusCode) return { paid: data.statusCode === '00', canceled: data.statusCode === '02', amount: Math.round(Number(data.amount)), reference: data.reference };
+    }
+    return null;
   },
-  /** Callback: signature = MD5(merchantCode + amount + merchantOrderId + apiKey) */
   verifyCallback(b) {
     const { merchantCode, apiKey } = config.duitku;
     if (!b || !b.signature || b.merchantCode !== merchantCode) return false;
-    return safeEq(md5(`${b.merchantCode}${b.amount}${b.merchantOrderId}${apiKey}`), String(b.signature).toLowerCase());
+    const got = String(b.signature).toLowerCase();
+    const base = `${b.merchantCode}${b.amount}${b.merchantOrderId}`;
+    const v2 = `${base}${b.reference || ''}${b.paymentCode || ''}${b.resultCode || ''}${b.publisherOrderId || ''}`;
+    return [md5(`${base}${apiKey}`), hmac(base, apiKey), hmac(v2, apiKey)].some((sig) => safeEq(sig, got));
   },
 };
 
 const provider = config.paymentProvider === 'duitku' ? duitku : simulator;
-module.exports = { provider, METHODS, isSimulator: provider === simulator, md5, _duitku: duitku };
+module.exports = { provider, METHODS, isSimulator: provider === simulator, md5, hmac, _duitku: duitku };

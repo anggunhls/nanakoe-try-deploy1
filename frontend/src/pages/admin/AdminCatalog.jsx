@@ -16,6 +16,7 @@ function ProductForm({ product, categories, onClose, onSaved }) {
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => { const v = e.target.type === 'checkbox' ? e.target.checked : e.target.value; setF((x) => ({ ...x, [k]: v })); setErrors((x) => (x[k] ? { ...x, [k]: undefined } : x)); };
   const cat = categories.find((c) => c.slug === f.category);
+  const isDrink = !!cat && cat.kelompok === 'minuman';
 
   async function save(e) {
     e.preventDefault();
@@ -50,12 +51,14 @@ function ProductForm({ product, categories, onClose, onSaved }) {
           <Field label="Kategori" error={errors.category}><select className="input" value={f.category} onChange={set('category')}><option value="">Pilih kategori</option>{categories.map((c) => <option key={c.slug} value={c.slug}>{c.label}</option>)}</select></Field>
         </div>
         <Field label="Label (opsional)" hint="Contoh: Andalan, Terlaris, Baru"><input className="input" value={f.badge} onChange={set('badge')} maxLength={20} /></Field>
-        {cat && cat.kelompok === 'minuman' && (
-          <fieldset className="flex flex-wrap gap-4"><legend className="label mb-1.5">Penyajian</legend>
+        <fieldset className="flex flex-col gap-1.5" disabled={!isDrink}>
+          <legend className="label mb-1.5">Penyajian</legend>
+          <div className={`flex flex-wrap gap-4 ${isDrink ? '' : 'opacity-50'}`}>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-emerald" checked={f.serve_cold} onChange={set('serve_cold')} />Dingin</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-emerald" checked={f.serve_hot} onChange={set('serve_hot')} />Panas</label>
-          </fieldset>
-        )}
+          </div>
+          <small className="text-xs text-muted">{isDrink ? 'Centang keduanya kalau pelanggan boleh memilih dingin atau panas.' : cat ? 'Khusus kategori minuman.' : 'Pilih kategori minuman untuk mengatur penyajian.'}</small>
+        </fieldset>
         <fieldset className="flex flex-col gap-2.5 rounded-2xl border border-cocoa/15 p-4">
           <legend className="label px-1">Pilihan varian (opsional) — pelanggan wajib memilih salah satu</legend>
           <input className="input" value={f.variant_label} onChange={set('variant_label')} maxLength={20} placeholder="Nama pilihan, contoh: Rasa / Saus" />

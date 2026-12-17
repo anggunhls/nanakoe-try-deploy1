@@ -125,7 +125,7 @@ export default function Pay() {
             <span className="text-4xl font-bold text-pri-900 tabular-nums" aria-live="off">{mm}:{ss}</span>
           </div>
           <div className="card flex flex-col gap-2 p-5">
-            <div className="flex items-center justify-between"><h2 className="h3">Ringkasan Pesanan</h2><span className="text-xs text-muted">{o.items.length} item</span></div>
+            <div className="flex items-center justify-between"><h2 className="h3">Ringkasan Pesanan</h2><span className="text-xs text-muted">{o.items.reduce((n, i) => n + i.qty, 0)} porsi</span></div>
             {o.items.map((i, k) => (
               <div key={k} className="flex justify-between gap-3 text-[13.5px]"><span>{i.name}<small className="block text-xs text-muted">{[i.variant, i.temperature, ...i.addons.map((a) => `+${a.name}`)].filter(Boolean).join(' · ')}{' · '}{i.qty} × {rupiah(i.unit_price)}</small></span><span>{rupiah(i.unit_price * i.qty)}</span></div>
             ))}

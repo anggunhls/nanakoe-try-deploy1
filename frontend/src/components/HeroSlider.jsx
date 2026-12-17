@@ -6,7 +6,15 @@ const SLIDE_MS = 2000;
 
 export default function HeroSlider() {
   const { catalog } = useApp();
-  const photos = (catalog && catalog.settings.hero_images) || [];
+  const settings = (catalog && catalog.settings) || {};
+  const photos = settings.hero_images || [];
+  const subtitle = !catalog
+    ? 'Pesan sekarang melalui Nanakoe Café & Pastry!'
+    : !settings.store_open
+      ? 'Cafe sedang tutup. Lihat-lihat menu dulu, pemesanan dibuka kembali saat cafe buka.'
+      : !settings.open_now
+        ? 'Di luar jam buka? Pesan sekarang untuk diambil atau diantar saat cafe buka.'
+        : 'Pesan sekarang melalui Nanakoe Café & Pastry!';
   const count = photos.length;
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -42,7 +50,7 @@ export default function HeroSlider() {
           Temukan Makanan Favoritmu di Setiap Momen
         </h1>
         <p className="mt-4 font-brand text-base font-light text-white/90 sm:text-lg lg:mt-6 lg:text-2xl">
-          Pesan sekarang melalui Nanakoe Café &amp; Pastry!
+          {subtitle}
         </p>
       </div>
 

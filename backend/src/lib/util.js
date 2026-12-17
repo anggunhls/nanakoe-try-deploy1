@@ -5,7 +5,6 @@ const TZ = 'Asia/Jakarta';
 
 const rupiah = (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID');
 
-/** Komponen tanggal/jam di zona WIB untuk sebuah Date. */
 function wibParts(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', weekday: 'short', hour12: false,
@@ -15,7 +14,6 @@ function wibParts(date = new Date()) {
   return { y: +get('year'), m: +get('month'), d: +get('day'), hh: +get('hour') % 24, mm: +get('minute'), weekday: wd };
 }
 
-/** 'YYYY-MM-DD HH:MM' (WIB) -> Date */
 function wibToDate(str) {
   const [d, t] = str.split(' ');
   return new Date(`${d}T${t}:00+07:00`);
@@ -39,7 +37,6 @@ function formatSchedule(str) {
   return `${day} · ${str.split(' ')[1].replace(':', '.')} WIB`;
 }
 
-/** Slot waktu ambil/antar: 7 hari ke depan, hanya hari buka, tiap 30 menit, minimal 30 menit dari sekarang. */
 function scheduleSlots(settings, now = new Date()) {
   const openDays = String(settings.open_days || '0,1,2,3,4,5,6').split(',').map(Number);
   const [oh, om] = (settings.open_time || '09:00').split(':').map(Number);
@@ -64,7 +61,6 @@ function scheduleSlots(settings, now = new Date()) {
   return days;
 }
 
-/** Apakah cafe sedang dalam jam operasional (WIB) sekarang. Terpisah dari tombol buka/tutup manual. */
 function isOpenNow(settings, now = new Date()) {
   const p = wibParts(now);
   const openDays = String(settings.open_days || '0,1,2,3,4,5,6').split(',').map(Number);
@@ -74,7 +70,25 @@ function isOpenNow(settings, now = new Date()) {
   return cur >= toMin(settings.open_time || '09:00') && cur < toMin(settings.close_time || '20:00');
 }
 
-/** Kode pesanan: NNK-YYMMDD-XXXX (karakter acak tanpa huruf yang mirip). */
+const DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+function hoursText(settings) {
+  const open = new Set(String(settings.open_days ?? '0,1,2,3,4,5,6').split(',').filter((x) => x.trim() !== '').map(Number));
+  const time = `${String(settings.open_time || '09:00').replace(':', '.')}–${String(settings.close_time || '20:00').replace(':', '.')} WIB`;
+  const order = [1, 2, 3, 4, 5, 6, 0];
+  if (order.every((d) => open.has(d))) return `Setiap hari · ${time}`;
+  const runs = [];
+  let cur = [];
+  for (const d of order) {
+    if (open.has(d)) cur.push(d);
+    else if (cur.length) { runs.push(cur); cur = []; }
+  }
+  if (cur.length) runs.push(cur);
+  if (!runs.length) return 'Tutup sementara';
+  const label = runs.map((r) => (r.length >= 3 ? `${DAY_NAMES[r[0]]}–${DAY_NAMES[r[r.length - 1]]}` : r.map((d) => DAY_NAMES[d]).join(', '))).join(', ');
+  return `${label} · ${time}`;
+}
+
 function orderCode(now = new Date()) {
   const p = wibParts(now);
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -84,7 +98,6 @@ function orderCode(now = new Date()) {
   return `NNK-${String(p.y).slice(2)}${pad(p.m)}${pad(p.d)}-${s}`;
 }
 
-/** Normalisasi nomor WA Indonesia ke format 62xxxxxxxxxx. */
 function normalizePhone(raw) {
   let s = String(raw || '').replace(/[^\d+]/g, '');
   if (s.startsWith('+')) s = s.slice(1);
@@ -115,4 +128,4 @@ const statusTone = (s) => (STATUS[s] || { tone: 'gray' }).tone;
 
 const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 
-module.exports = { TZ, rupiah, wibParts, wibToDate, formatDateTime, formatTime, formatSchedule, scheduleSlots, isOpenNow, orderCode, normalizePhone, displayPhone, waLink, STATUS, statusLabel, statusTone, initials, pad };
+module.exports = { TZ, rupiah, wibParts, wibToDate, formatDateTime, formatTime, formatSchedule, scheduleSlots, isOpenNow, hoursText, orderCode, normalizePhone, displayPhone, waLink, STATUS, statusLabel, statusTone, initials, pad };

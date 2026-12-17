@@ -50,7 +50,7 @@ export default function SuasanaSection() {
           Nanakoe Café &amp; Pastry
         </h2>
         <p className="mx-auto mt-4 max-w-2xl text-center font-brand text-[15px] leading-relaxed text-muted md:text-[17px]">
-          Beralamat di Puri Indah Ketintang, SOHO 12, Jl. Ketintang Madya No.144, Nanakoe Cafe and Pastry merupakan salah satu entri direktori kuliner di area tersebut. Tempat ini dikategorikan sebagai Kafe.
+          Berlokasi di Puri Indah Ketintang, SOHO 12, Jl. Ketintang Madya No.144, Nanakoe Café &amp; Pastry menyajikan makanan dan minuman tanpa MSG dengan suasana nyaman untuk bersantai, bekerja, maupun bertemu rekan.
         </p>
 
         <div
@@ -73,7 +73,6 @@ export default function SuasanaSection() {
               >
                 <img src={item.src} alt={item.title} loading="lazy" className="absolute inset-0 size-full object-cover" />
 
-                {/* Lapisan gelap */}
                 <span aria-hidden="true" className={`absolute inset-0 bg-black/35 transition-opacity duration-500 ${isActive ? 'md:opacity-100' : 'opacity-0'}`} />
                 <span aria-hidden="true" className={`absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent transition-opacity duration-500 ${isActive ? 'opacity-100' : 'opacity-100 md:opacity-0'}`} />
 

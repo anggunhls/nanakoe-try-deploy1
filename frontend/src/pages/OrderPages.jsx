@@ -364,7 +364,7 @@ export function OrderStatus() {
         <aside className="flex flex-col gap-4">
           <PickupCard o={o} s={s} />
           <div className="flex flex-col gap-4 rounded-3xl border border-cocoa/10 bg-white p-5 shadow-[0_1px_2px_rgba(102,79,73,0.06)] md:p-6">
-            <div className="flex items-center justify-between"><h2 className="text-[17px] font-bold text-ink">Ringkasan Pesanan</h2><span className="text-[12.5px] text-muted">{o.items.length} item</span></div>
+            <div className="flex items-center justify-between"><h2 className="text-[17px] font-bold text-ink">Ringkasan Pesanan</h2><span className="text-[12.5px] text-muted">{o.items.reduce((n, i) => n + i.qty, 0)} porsi</span></div>
             <ul className="flex flex-col gap-3.5">
               {o.items.map((i, k) => (
                 <li key={k} className="flex items-center gap-3">
@@ -480,9 +480,12 @@ export function ReceiptPage() {
         </div>
       </div>
 
-      <div className="no-print flex flex-wrap justify-center gap-3">
-        <button className="btn-primary px-6" onClick={() => window.print()}><Printer className="size-4" />Unduh / Cetak Struk</button>
-        <Link className="btn-outline px-6" to={`/pesanan/${o.code}`}>Kembali ke status</Link>
+      <div className="no-print flex flex-col items-center gap-2.5">
+        <div className="flex flex-wrap justify-center gap-3">
+          <button className="btn-primary px-6" onClick={() => window.print()}><Printer className="size-4" />Simpan PDF / Cetak Struk</button>
+          <Link className="btn-outline px-6" to={`/pesanan/${o.code}`}>Kembali ke status</Link>
+        </div>
+        <p className="max-w-sm text-center text-[12.5px] leading-relaxed text-muted">Untuk menyimpan, pilih <strong className="font-semibold text-ink">Simpan sebagai PDF</strong> (Save as PDF) pada bagian tujuan/printer di jendela yang muncul.</p>
       </div>
     </div>
   );

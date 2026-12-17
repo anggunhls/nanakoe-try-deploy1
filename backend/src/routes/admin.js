@@ -5,7 +5,7 @@ const multer = require('multer');
 const db = require('../db');
 const config = require('../config');
 const orders = require('../lib/orders');
-const { wibParts, pad } = require('../lib/util');
+const { wibParts, pad, hoursText } = require('../lib/util');
 const { validate, asyncH, requireAdmin, notFound, bad } = require('../middleware/http');
 const { loadProducts, phone } = require('./public');
 const { view: customerView } = require('./orders');
@@ -188,7 +188,7 @@ r.put('/admin/settings', validate(Joi.object({
   cafe_name: Joi.string().trim().min(2).max(60).required(),
   tagline: Joi.string().trim().max(100).allow(''),
   address: Joi.string().trim().min(5).max(200).required(),
-  hours_text: Joi.string().trim().max(60).required(),
+  hours_text: Joi.string().trim().max(60).allow(''),
   open_days: Joi.array().items(Joi.number().integer().min(0).max(6)).min(1).unique().required(),
   open_time: Joi.string().pattern(/^\d{2}:\d{2}$/).required(),
   close_time: Joi.string().pattern(/^\d{2}:\d{2}$/).required(),
@@ -207,6 +207,7 @@ r.put('/admin/settings', validate(Joi.object({
   const { socials, ...b } = req.body;
   if (b.open_time >= b.close_time) throw bad('Jam tutup harus setelah jam buka.', { close_time: 'Jam tutup harus setelah jam buka.' });
   const values = { ...b, open_days: b.open_days.join(',') };
+  values.hours_text = hoursText(values);
   if (socials) values.socials = JSON.stringify(socials);
   for (const [k, v] of Object.entries(values)) await db.setSetting(k, v);
   res.json({ data: { ok: true } });

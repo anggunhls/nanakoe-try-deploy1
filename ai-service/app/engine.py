@@ -10,6 +10,7 @@ Alur:
 """
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 
@@ -20,8 +21,9 @@ from .knowledge import Knowledge, get_knowledge, price_limit, rupiah
 from .preprocess import normalize
 
 ROOT = Path(__file__).resolve().parents[1]
+log = logging.getLogger("nanakoe.ai")
 GEMINI_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 RETRIEVAL_K = int(os.getenv("RETRIEVAL_K", "6"))
 MIN_RELEVANCE = float(os.getenv("MIN_RELEVANCE", "0.12"))
 
@@ -165,25 +167,31 @@ def fallback_product(kb: Knowledge, text: str) -> str:
 def fallback_info(kb: Knowledge, text: str) -> str:
     t = normalize(text)
     c = kb.cafe
+    parts: list[str] = []
     if has(text, "alamat", "lokasi", "dimana", "mana", "deket", "dekat") and not has(text, "bagaimana"):
-        return f"Alamat kami: {c['alamat']}."
+        parts.append(f"Alamat kami: {c['alamat']}.")
     if has(text, "jam", "buka", "tutup", "operasional", "minggu", "sabtu"):
         now = "" if c.get("buka_sekarang") is None else (" Saat ini cafe sedang buka." if c["buka_sekarang"] else " Saat ini cafe sedang tutup, pemesanan dinonaktifkan.")
         jam = c["jam_buka"]
-        return (f"Jam buka: {jam}." if not jam.startswith("PERLU") else "Info jam buka belum tersedia.") + now
+        parts.append((f"Jam buka: {jam}." if not jam.startswith("PERLU") else "Info jam buka belum tersedia.") + now)
     if has(text, "halal", "msg"):
-        return f"Ya, {c['nama']} sudah bersertifikat {c['sertifikat_halal']}. Tagline kami: {c['tagline']}"
-    if "instagram" in t or "sosmed" in t:
-        return f"Instagram kami {c['instagram']}."
+        parts.append(f"Ya, {c['nama']} sudah bersertifikat {c['sertifikat_halal']}. Tagline kami: {c['tagline']}")
+    if "instagram" in t or "sosmed" in t or has(text, "ig"):
+        parts.append(f"Instagram kami {c['instagram']}.")
     if has(text, "delivery", "antar", "ongkir", "kurir", "kirim", "gofood"):
-        return "Bisa delivery! Kurir dipesankan oleh cafe. Ongkir ditanggung pelanggan, dibayar tunai (COD) ke kurir, dan besarannya dikonfirmasi admin via WhatsApp."
+        parts.append("Bisa delivery! Kurir dipesankan oleh cafe. Ongkir ditanggung pelanggan, dibayar tunai (COD) ke kurir, dan besarannya dikonfirmasi admin via WhatsApp.")
     if has(text, "bayar", "bayarnya", "qris", "transfer", "virtual", "va"):
-        return "Pembayaran menu di website bisa lewat QRIS atau Virtual Account (BCA, BNI, BRI, Mandiri)."
+        parts.append("Pembayaran menu di website bisa lewat QRIS atau Virtual Account (BCA, BNI, BRI, Mandiri).")
     if has(text, "meeting", "rapat", "acara", "kantor", "wfa", "kerja"):
-        return f"Cafe kami menyediakan tempat untuk {', '.join(c.get('fasilitas', [])).lower()}. Untuk reservasi, {wa_line(kb)}."
-    if "whatsapp" in t or "nomor" in t or "kontak" in t:
-        return wa_line(kb).capitalize() + "."
-    return f"Informasi itu belum tersedia di data kami. Silakan {wa_line(kb)}."
+        parts.append(f"Cafe kami menyediakan tempat untuk {', '.join(c.get('fasilitas', [])).lower()}. Untuk reservasi, {wa_line(kb)}.")
+    if "whatsapp" in t or has(text, "wa", "nomor", "kontak", "telepon", "hp"):
+        wa = wa_line(kb)
+        line = wa[:1].upper() + wa[1:] + "."
+        if not any(wa_line(kb) in p for p in parts):
+            parts.append(line)
+    if parts:
+        return " ".join(parts)
+    return f"Maaf, informasi itu belum tersedia di data kami. Silakan {wa_line(kb)}."
 
 
 # ---------------- Gemini (prompt terstruktur + few-shot) ----------------
@@ -282,9 +290,13 @@ async def answer(text: str, history: list[dict] | None = None, mode: str = "auto
         try:
             system, user = build_prompt(kb, text, base["context_ids"], full_context)
             return {**base, "answer": await gemini(system, history or [], user), "source": "gemini", "suggestions": []}
-        except Exception:
-            pass  # timeout / kuota habis / error → jawaban dari data
+        except Exception as e:
+            log.warning("Gemini gagal, memakai jawaban dari data: %r", e)
     ans = fallback_info(kb, text) if intent == "info_cafe" and not named else fallback_product(kb, text)
-    if ans.startswith("Maaf, aku belum menemukan") and intent == "info_cafe":
+    if ans.startswith("Maaf, aku belum menemukan") and (intent == "info_cafe" or has(text, *INFO_WORDS)):
         ans = fallback_info(kb, text)
+    elif has(text, *INFO_WORDS) and not (intent == "info_cafe" and not named):
+        info = fallback_info(kb, text)
+        if not info.startswith("Maaf"):
+            ans = f"{info} {ans}"
     return {**base, "answer": ans, "source": "fallback", "suggestions": []}
