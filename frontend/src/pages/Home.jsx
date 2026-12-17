@@ -154,7 +154,7 @@ function MethodSection() {
   return (
     <section aria-labelledby="metode-judul" className="bg-[#FBF8F3] font-brand">
       <div className="mx-auto w-full max-w-7xl px-4 pt-14 md:px-8 md:pt-20">
-        <div className="grid gap-8 rounded-3xl border border-emerald/50 bg-white p-6 shadow-[0_1px_2px_rgba(102,79,73,0.06)] sm:p-8 lg:grid-cols-[0.75fr_1.6fr] lg:items-center lg:gap-12 lg:p-12">
+        <div className="grid gap-6 rounded-3xl border border-emerald/50 bg-white p-6 shadow-[0_1px_2px_rgba(102,79,73,0.06)] sm:p-8 lg:grid-cols-[0.75fr_1.6fr] lg:items-center lg:gap-12 lg:px-12 lg:py-9">
           <div>
             <h2 id="metode-judul" className="text-[28px] font-extrabold tracking-[-0.02em] text-ink md:text-[36px]">Metode Pengambilan</h2>
             <span aria-hidden="true" className="mt-4 block h-1.5 w-20 rounded-full bg-emerald" />
@@ -175,14 +175,14 @@ function MethodSection() {
                   aria-current={!reduce && active === i ? 'true' : undefined}
                   className={`cursor-pointer rounded-2xl border-2 bg-white p-3 transition-all duration-500 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald/40 ${on ? 'scale-100 border-emerald opacity-100' : 'scale-[0.94] border-cocoa/10 opacity-60'}`}
                 >
-                  <div className="aspect-[4/3] overflow-hidden rounded-xl bg-cocoa-50">
+                  <div className="aspect-[16/9] overflow-hidden rounded-xl bg-cocoa-50">
                     {broken[i] ? (
-                      <div className="grid size-full place-items-center text-emerald"><Icon className="size-14" strokeWidth={1.2} aria-hidden="true" /></div>
+                      <div className="grid size-full place-items-center text-emerald"><Icon className="size-11" strokeWidth={1.2} aria-hidden="true" /></div>
                     ) : (
                       <img src={img} alt={title} loading="lazy" onError={() => setBroken((b) => ({ ...b, [i]: true }))} className="size-full object-cover" />
                     )}
                   </div>
-                  <div className="mt-4 flex gap-3 px-1 pb-1">
+                  <div className="mt-3 flex gap-3 px-1">
                     <span className={`grid size-[31px] shrink-0 place-items-center rounded-full text-[14px] font-bold transition-colors duration-500 ${on ? 'bg-emerald text-white' : 'bg-cocoa-50 text-cocoa'}`}>{i + 1}</span>
                     <div>
                       <h3 className="text-[16px] font-bold leading-[31px] text-ink md:text-[17px]">{title}</h3>
