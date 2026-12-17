@@ -4,6 +4,7 @@ import { BarChart3, Bell, BookOpen, ExternalLink, Lock, LogOut, Package, Receipt
 import { api, rupiah } from '../../api/client';
 import { useApp } from '../../context/AppContext';
 import { PageLoader } from '../../components/ui';
+import { BrandLogo } from '../../components/Layout';
 
 const MENU = [
   ['/pengelola', 'Pesanan', Receipt, true],
@@ -40,7 +41,7 @@ function beep() {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     [0, 0.25].forEach((t) => { const o = ctx.createOscillator(); const g = ctx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(ctx.destination); g.gain.setValueAtTime(0.15, ctx.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.2); o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.22); });
-  } catch { /* browser memblokir suara sebelum ada interaksi */ }
+  } catch { return; }
 }
 
 export function StoreToggle({ open, onChange }) {
@@ -95,7 +96,7 @@ export default function AdminLayout() {
         }
       }
       seen.current = codes;
-    } catch { /* sesi habis ditangani halaman */ }
+    } catch { return; }
   }, [toast]);
   useEffect(() => { if (user && user.role === 'admin') { poll(); const iv = setInterval(poll, 10000); return () => clearInterval(iv); } return undefined; }, [user, poll]);
   useEffect(() => { document.title = summary && summary.new_count ? `(${summary.new_count}) Pesanan baru · NANAKOE` : 'Dashboard · NANAKOE'; }, [summary]);
@@ -113,9 +114,12 @@ export default function AdminLayout() {
     <div className="min-h-screen bg-[#FBF8F3] pb-16 font-brand lg:grid lg:grid-cols-[256px_minmax(0,1fr)] lg:pb-0">
       
       <aside className="sticky top-0 hidden h-screen flex-col bg-emerald px-4 py-6 text-white lg:flex">
-        <Link to="/pengelola" className="mb-8 px-2">
-          <span className="block text-[24px] font-extrabold leading-none tracking-[-0.02em]">NanaKoe</span>
-          <span className="mt-1.5 block text-[12px] font-medium text-white/60">Dashboard Pengelola</span>
+        <Link to="/pengelola" className="mb-8 flex items-center gap-3 px-2">
+          <BrandLogo className="size-11" />
+          <span className="min-w-0">
+            <span className="block text-[24px] font-extrabold leading-none tracking-[-0.02em]">NanaKoe</span>
+            <span className="mt-1.5 block text-[12px] font-medium text-white/60">Dashboard Pengelola</span>
+          </span>
         </Link>
         <span className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/45">Menu</span>
         <nav className="flex flex-col gap-1" aria-label="Menu pengelola">
@@ -142,7 +146,7 @@ export default function AdminLayout() {
       <div className="min-w-0">
         
         <header className="sticky top-0 z-20 flex items-center gap-2 rounded-b-[20px] bg-emerald px-4 py-3 text-white shadow-[0_6px_18px_rgba(30,94,69,0.18)] lg:rounded-none lg:border-b lg:border-cocoa/10 lg:bg-[#FBF8F3]/95 lg:px-10 lg:py-4 lg:text-ink lg:shadow-none lg:backdrop-blur">
-          <Link to="/pengelola" className="mr-auto text-[20px] font-extrabold tracking-[-0.02em] lg:hidden">NanaKoe</Link>
+          <Link to="/pengelola" className="mr-auto flex items-center gap-2 text-[20px] font-extrabold tracking-[-0.02em] lg:hidden"><BrandLogo className="size-8" />NanaKoe</Link>
           <div className="flex items-center gap-2 lg:ml-auto">
             {summary && <StoreToggle open={summary.store_open} onChange={(v) => setSummary((s) => ({ ...s, store_open: v }))} />}
             <Link to="/pengelola?status=pesanan_masuk" className={`${iconBtn} border border-white/25 hover:bg-white/10 lg:border-cocoa/15 lg:bg-white lg:hover:border-emerald/40 lg:hover:bg-white ${ring ? 'ring-bell' : ''}`} aria-label={`${count} pesanan baru`}>

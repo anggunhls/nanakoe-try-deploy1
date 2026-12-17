@@ -7,19 +7,11 @@ import ChatWidget from './ChatWidget';
 import SocialIcon from './SocialIcon';
 import { instagramUrl, socialLinks } from '../lib/socials';
 
-export function Logo({ light = false, small = false }) {
+export function BrandLogo({ className = 'size-9 md:size-10' }) {
   const { catalog } = useApp();
   const s = catalog && catalog.settings;
-  const logo = s && s.logo_url;
-  if (logo) {
-    return <img src={mediaUrl(logo)} alt={s.cafe_name || 'NANAKOE'} className={`${small ? 'size-10' : 'size-[45px]'} rounded-full object-contain ${light ? 'bg-white p-0.5' : ''}`} />;
-  }
-  return (
-    <span className="flex flex-col leading-none">
-      <strong className={`font-display font-normal ${small ? 'text-[22px]' : 'text-[26px]'} ${light ? 'text-white' : 'text-pink'}`}>NanaKoe</strong>
-      <small className={`font-serif text-[13px] ${light ? 'text-[#C9D6CC]' : 'text-pri'}`}>Cafe &amp; Pastry</small>
-    </span>
-  );
+  if (!s || !s.logo_url) return null;
+  return <img src={mediaUrl(s.logo_url)} alt="" className={`${className} shrink-0 rounded-full bg-white object-contain p-0.5`} />;
 }
 
 function Navbar() {
@@ -44,7 +36,7 @@ function Navbar() {
   return (
     <header className="no-print sticky top-0 z-30 rounded-b-[20px] bg-emerald shadow-[0_6px_18px_rgba(0,0,0,0.12)]">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5 md:h-[72px] md:px-8">
-        <Link to="/" aria-label="Beranda NanaKoe" className="font-brand text-[22px] font-bold tracking-[-0.01em] text-white md:text-[24px]">NanaKoe</Link>
+        <Link to="/" aria-label="Beranda NanaKoe" className="flex items-center gap-2.5 font-brand text-[22px] font-bold tracking-[-0.01em] text-white md:text-[24px]"><BrandLogo />NanaKoe</Link>
 
         <div className="flex items-center">
           <nav className="hidden items-center gap-8 lg:flex" aria-label="Navigasi utama">
