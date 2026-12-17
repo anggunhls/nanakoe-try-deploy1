@@ -132,8 +132,8 @@ function MenuCard({ p, storeOpen, onOpen }) {
 }
 
 const METODE = [
-  { icon: Motorbike, img: '/metode/delivery.webp', title: 'Delivery (COD)', desc: 'Pesanan diantar ke alamat tujuan dan ongkir dibayar tunai ke kurir saat pesanan diterima.' },
-  { icon: Store, img: '/metode/pickup.webp', title: 'Pickup', desc: 'Pesan secara online dan ambil langsung pesananmu di Nanakoe Café.' },
+  { icon: Motorbike, img: '/metode/delivery.png', title: 'Delivery (COD)', desc: 'Pesanan diantar ke alamat tujuan dan ongkir dibayar tunai ke kurir saat pesanan diterima.' },
+  { icon: Store, img: '/metode/pickup.png', title: 'Pickup', desc: 'Pesan secara online dan ambil langsung pesananmu di Nanakoe Café.' },
 ];
 const METODE_MS = 2000;
 
