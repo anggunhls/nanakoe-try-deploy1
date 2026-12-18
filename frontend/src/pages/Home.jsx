@@ -8,6 +8,7 @@ import ProductSheet from '../components/ProductSheet';
 import HeroSlider from '../components/HeroSlider';
 import SuasanaSection from '../components/SuasanaSection';
 import MenuMarquee from '../components/MenuMarquee';
+import { canOrder } from '../lib/store';
 
 const SPECIAL = [['hemat', 'Hemat'], ['pedas', 'Pedas'], ['non_kopi', 'Non-kopi'], ['cocok_sharing', 'Untuk Sharing']];
 
@@ -18,7 +19,7 @@ const chipCls = (active) => `inline-flex shrink-0 items-center whitespace-nowrap
 }`;
 
 function StatusStrip({ s }) {
-  const isOpen = s.store_open && s.open_now;
+  const isOpen = canOrder(s);
   const hours = s.hours_text || (s.open_time && s.close_time ? `${s.open_time.replace(':', '.')}–${s.close_time.replace(':', '.')} WIB` : '');
   return (
     
@@ -201,7 +202,7 @@ function MethodSection() {
 
 function CartPanel() {
   const { cartView, setQty, catalog, user } = useApp();
-  const open = catalog.settings.store_open;
+  const open = canOrder(catalog.settings);
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-emerald/50 bg-white p-5 shadow-[0_1px_2px_rgba(102,79,73,0.06)]">
       <div className="flex items-center justify-between">
@@ -329,7 +330,7 @@ export default function Home() {
 
               {!products.length && <p className="rounded-2xl border border-cocoa/10 bg-white p-8 text-center text-muted">Menu tidak ditemukan.</p>}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-5">
-                {products.map((p) => <MenuCard key={p.id} p={p} storeOpen={s.store_open} onOpen={() => setSel(p)} />)}
+                {products.map((p) => <MenuCard key={p.id} p={p} storeOpen={canOrder(s)} onOpen={() => setSel(p)} />)}
               </div>
             </div>
 
@@ -349,7 +350,7 @@ export default function Home() {
             <span className="block truncate text-[11.5px] text-white/80">{cartView.count} item di keranjang</span>
             <strong className="block text-[14.5px]">{rupiah(cartView.total)}</strong>
           </span>
-          <span className="shrink-0 whitespace-nowrap rounded-full bg-white px-3 py-2.5 text-[12.5px] font-bold text-emerald">{s.store_open ? 'Lihat keranjang' : 'Cafe tutup'}</span>
+          <span className="shrink-0 whitespace-nowrap rounded-full bg-white px-3 py-2.5 text-[12.5px] font-bold text-emerald">{canOrder(s) ? 'Lihat keranjang' : 'Cafe tutup'}</span>
         </Link>
       )}
       {sel && <ProductSheet product={sel} onClose={() => setSel(null)} />}

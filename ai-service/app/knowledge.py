@@ -86,6 +86,7 @@ class Knowledge:
             "jam": f"jam buka tutup operasional hari {c.get('jam_buka', '')}",
             "halal": f"halal sertifikat msg {c.get('sertifikat_halal', '')} {c.get('tagline', '')}",
             "instagram": f"instagram ig media sosial {c.get('instagram', '')}",
+            "kontak": f"kontak whatsapp wa nomor telepon hp hubungi admin cafe {c.get('whatsapp', '')}",
             "delivery": "delivery antar kurir ongkir cod whatsapp " + c.get("delivery", ""),
             "pembayaran": "bayar pembayaran qris virtual account va transfer " + c.get("pembayaran", ""),
             "fasilitas": "fasilitas meeting room ruang rapat acara kantor wfa kerja " + ", ".join(c.get("fasilitas", [])),
@@ -141,7 +142,7 @@ def _from_catalog(data: dict, base: Knowledge) -> Knowledge:
     s = data["settings"]
     cafe = dict(base.cafe)
     cafe.update({"nama": s["cafe_name"], "alamat": s["address"], "instagram": s["instagram"], "sertifikat_halal": s.get("halal", ""), "tagline": s.get("tagline", ""),
-                 "jam_buka": s["hours_text"], "whatsapp": s["whatsapp"], "buka_sekarang": s["store_open"]})
+                 "jam_buka": s["hours_text"], "whatsapp": s["whatsapp"], "buka_sekarang": bool(s["store_open"]) and bool(s.get("open_now", True))})
     items = []
     for p in data["products"]:
         pen = [x for x, ok in (("panas", p["serve_hot"]), ("dingin", p["serve_cold"])) if ok]

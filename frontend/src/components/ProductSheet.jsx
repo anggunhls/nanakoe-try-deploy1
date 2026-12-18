@@ -3,11 +3,11 @@ import { Flame, Minus, Plus, Snowflake, X } from 'lucide-react';
 import { mediaUrl, rupiah } from '../api/client';
 import { useApp } from '../context/AppContext';
 import { Modal, Notice, ProductImage } from './ui';
+import { canOrder as storeCanOrder, closedMessage } from '../lib/store';
 
 const legendCls = 'mb-2.5 text-[14.5px] font-bold text-ink';
 const stepBtn = 'grid size-9 place-items-center rounded-full transition-colors disabled:cursor-not-allowed';
 
-/** Pop-up detail menu: pilih varian (rasa/saus), panas/dingin, add-on, dan jumlah sebelum masuk keranjang. */
 export default function ProductSheet({ product: p, onClose }) {
   const { catalog, addToCart, toast } = useApp();
   const [variant, setVariant] = useState(null);
@@ -15,7 +15,7 @@ export default function ProductSheet({ product: p, onClose }) {
   const [addons, setAddons] = useState([]);
   const [qty, setQty] = useState(1);
   const [tried, setTried] = useState(false);
-  const open = catalog.settings.store_open;
+  const open = storeCanOrder(catalog.settings);
   const soldOut = !p.is_available;
   const canOrder = open && !soldOut;
 
@@ -151,7 +151,7 @@ export default function ProductSheet({ product: p, onClose }) {
             </fieldset>
           )}
 
-          {!open && <Notice tone="closed" title="Cafe sedang tutup">Pemesanan dibuka kembali saat cafe buka.</Notice>}
+          {!open && <Notice tone="closed" title="Cafe sedang tutup">{closedMessage(catalog.settings)}</Notice>}
         </div>
       </div>
 

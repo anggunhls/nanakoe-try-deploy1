@@ -45,9 +45,18 @@ def classify(text: str) -> tuple[str, float]:
 
 
 # ---------------- Jawaban terkontrol ----------------
+def wa_number(kb: Knowledge) -> str:
+    wa = "".join(ch for ch in str(kb.cafe.get("whatsapp") or "") if ch.isdigit())
+    if not wa:
+        return ""
+    local = "0" + wa[2:] if wa.startswith("62") else wa
+    groups = [local[:4], local[4:8], local[8:]]
+    return "-".join(g for g in groups if g)
+
+
 def wa_line(kb: Knowledge) -> str:
-    wa = kb.cafe.get("whatsapp") or ""
-    return f"WhatsApp cafe: wa.me/{wa}" if wa and not wa.startswith("PERLU") else "hubungi WhatsApp cafe (tombol di bagian bawah website)"
+    wa = "".join(ch for ch in str(kb.cafe.get("whatsapp") or "") if ch.isdigit())
+    return f"WhatsApp cafe {wa_number(kb)} (wa.me/{wa})" if wa else "WhatsApp cafe (tombol di bagian bawah website)"
 
 
 def reply_greeting(kb: Knowledge, text: str) -> str:
@@ -63,7 +72,7 @@ def reply_out_of_scope(kb: Knowledge) -> str:
 def reply_order(kb: Knowledge, text: str) -> str:
     t = normalize(text)
     if any(w in t for w in ["batal", "refund", "uang"]):
-        return f"Pesanan yang belum dibayar bisa dibatalkan di halaman Pesanan Saya. Untuk pesanan yang sudah dibayar, pembatalan & refund diproses cafe lewat WhatsApp ({wa_line(kb)})."
+        return f"Pesanan yang belum dibayar bisa dibatalkan di halaman Pesanan Saya. Untuk pesanan yang sudah dibayar, pembatalan & refund diproses cafe lewat {wa_line(kb)}."
     if any(w in t for w in ["status", "sudah", "belum", "kodepesanan", "diproses", "siap"]):
         return "Status pesanan bisa dipantau langsung di menu Pesanan Saya (diperbarui otomatis). Jika pembayaran sudah dilakukan tapi status belum berubah, tekan tombol \"Cek status pembayaran\"."
     return ("Aku belum bisa membuat pesanan lewat chat. Caranya: pilih menu di katalog → tekan Tambah → buka Keranjang → pilih pickup atau delivery "
@@ -183,7 +192,7 @@ def fallback_info(kb: Knowledge, text: str) -> str:
     if has(text, "bayar", "bayarnya", "qris", "transfer", "virtual", "va"):
         parts.append("Pembayaran menu di website bisa lewat QRIS atau Virtual Account (BCA, BNI, BRI, Mandiri).")
     if has(text, "meeting", "rapat", "acara", "kantor", "wfa", "kerja"):
-        parts.append(f"Cafe kami menyediakan tempat untuk {', '.join(c.get('fasilitas', [])).lower()}. Untuk reservasi, {wa_line(kb)}.")
+        parts.append(f"Cafe kami menyediakan tempat untuk {', '.join(c.get('fasilitas', [])).lower()}. Untuk reservasi, hubungi {wa_line(kb)}.")
     if "whatsapp" in t or has(text, "wa", "nomor", "kontak", "telepon", "hp"):
         wa = wa_line(kb)
         line = wa[:1].upper() + wa[1:] + "."
@@ -191,7 +200,7 @@ def fallback_info(kb: Knowledge, text: str) -> str:
             parts.append(line)
     if parts:
         return " ".join(parts)
-    return f"Maaf, informasi itu belum tersedia di data kami. Silakan {wa_line(kb)}."
+    return f"Maaf, informasi itu belum tersedia di data kami. Silakan hubungi {wa_line(kb)}."
 
 
 # ---------------- Gemini (prompt terstruktur + few-shot) ----------------
@@ -225,7 +234,8 @@ ATURAN:
 
 DATA CAFE:
 Alamat: {c['alamat']} | Jam buka: {c['jam_buka']} | Status sekarang: {status or '-'} | Halal: {c['sertifikat_halal']} | {c['tagline']}
-Instagram: {c['instagram']} | Delivery: {c['delivery']} | Pembayaran: {c['pembayaran']} | Pembatalan: {c['pembatalan']}
+WhatsApp admin: {wa_number(kb) or '-'} (wa.me/{''.join(ch for ch in str(c.get('whatsapp') or '') if ch.isdigit()) or '-'}) | Instagram: {c['instagram']}
+Delivery: {c['delivery']} | Pembayaran: {c['pembayaran']} | Pembatalan: {c['pembatalan']}
 Add-on: {', '.join(f"{a['nama']} {rupiah(a['harga'])}" for a in kb.addons)}
 
 DATA MENU RELEVAN:

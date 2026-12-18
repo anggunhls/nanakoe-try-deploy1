@@ -32,6 +32,8 @@ before(async () => {
   try { fs.rmSync(config.db.url.slice(5)); } catch {}
   db = require('../src/db');
   await require('../src/seed').seed({ quiet: true });
+  await db.setSetting('open_time', '00:00');
+  await db.setSetting('close_time', '23:59');
   app = require('../src/app');
 });
 after(() => { ai.close(); try { fs.rmSync(config.db.url.slice(5)); } catch {} });
@@ -245,4 +247,20 @@ test('teks jam buka mengikuti hari dan jam buka', () => {
 test('callback tanpa signature valid ditolak', async () => {
   const r = await request(app).post('/api/v1/payments/duitku/callback').type('form').send({ merchantOrderId: 'x', amount: '1', signature: 'x' });
   assert.equal(r.status, 403);
+});
+
+test('di luar jam buka: pesanan ditolak walau toko dalam status buka', async () => {
+  const a = await customer();
+  const s = await slot(a);
+  const { wibParts } = require('../src/lib/util');
+  const hh = wibParts(new Date()).hh;
+  const win = hh < 12 ? ['13:00', '14:00'] : ['01:00', '02:00'];
+  await db.setSetting('open_time', win[0]);
+  await db.setSetting('close_time', win[1]);
+  const prods = (await a.get('/api/v1/catalog')).body.data.products;
+  const r = await a.post('/api/v1/orders').set(H).send({ name: 'Uji Tutup', phone: '081234567899', method: 'pickup', date: s.date, time: s.time, items: [{ product_id: prods.find((x) => x.kelompok === 'makanan').id, qty: 1 }] });
+  await db.setSetting('open_time', '00:00');
+  await db.setSetting('close_time', '23:59');
+  assert.equal(r.status, 409);
+  assert.match(r.body.error.message, /Cafe sedang tutup/);
 });

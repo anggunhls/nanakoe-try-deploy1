@@ -3,7 +3,7 @@ const express = require('express');
 const Joi = require('joi');
 const db = require('../db');
 const orders = require('../lib/orders');
-const { scheduleSlots } = require('../lib/util');
+const { scheduleSlots, isOpenNow, hoursText } = require('../lib/util');
 const { provider, METHODS, isSimulator } = require('../payment');
 const { validate, asyncH, requireCustomer, ApiError, notFound, bad, conflict } = require('../middleware/http');
 const { phone } = require('./public');
@@ -30,7 +30,6 @@ const orderSchema = Joi.object({
   note: Joi.string().trim().max(200).allow('').default('').messages({ 'string.max': 'Catatan maksimal 200 karakter.' }),
 });
 
-/** Bentuk pesanan yang aman dikirim ke pelanggan. */
 const view = (o) => ({
   code: o.code, status: o.status, payment_status: o.payment_status, payment_method: o.payment_method, method: o.method, address: o.address,
   scheduled_at: o.scheduled_at, note: o.note, total: o.total, customer_name: o.customer_name, customer_phone: o.customer_phone,
@@ -49,6 +48,7 @@ r.post('/orders/quote', validate(Joi.object({ items: Joi.array().items(itemSchem
 r.post('/orders', validate(orderSchema), asyncH(async (req, res) => {
   const s = await db.getSettings();
   if (s.store_open !== '1') throw conflict('STORE_CLOSED', 'Cafe sedang tutup, pesanan belum bisa dibuat.');
+  if (!isOpenNow(s)) throw conflict('STORE_CLOSED', `Cafe sedang tutup. Pesanan bisa dibuat lagi saat jam buka (${hoursText(s)}).`);
   const day = scheduleSlots(s).find((d) => d.date === req.body.date);
   if (!day || !day.times.includes(req.body.time)) throw bad('Waktu yang dipilih sudah lewat atau tidak tersedia. Pilih waktu lain.', { time: 'Waktu tidak tersedia.' });
   const code = await orders.createOrder(req.user, req.body);
@@ -91,7 +91,6 @@ r.post('/orders/:code/feedback', validate(Joi.object({
   res.status(201).json({ data: view(await ownOrder(req)) });
 }));
 
-/* ---------------- Pembayaran ---------------- */
 r.get('/payments/methods', (req, res) => res.json({ data: { methods: METHODS, simulator: isSimulator } }));
 
 r.post('/orders/:code/payments', validate(Joi.object({ method_code: Joi.string().valid(...METHODS.map((m) => m.code)).required().messages({ 'any.only': 'Metode pembayaran tidak tersedia.' }) })), asyncH(async (req, res) => {
@@ -115,7 +114,6 @@ r.post('/orders/:code/payments', validate(Joi.object({ method_code: Joi.string()
   res.status(201).json({ data: { method, va_number: pay.va_number, qr_string: pay.qr_string, payment_url: pay.payment_url, amount: pay.amount, deadline: o.payment_deadline, simulator: isSimulator } });
 }));
 
-/** Cek status langsung ke Duitku (dipakai polling halaman pembayaran & tombol "cek status"). */
 async function reconcile(order) {
   const pays = await db.all("SELECT * FROM payments WHERE order_id = ? AND status = 'pending'", [order.id]);
   for (const p of pays) {
@@ -136,7 +134,6 @@ r.post('/orders/:code/payments/check', asyncH(async (req, res) => {
   res.json({ data: view(await ownOrder(req)) });
 }));
 
-// Hanya ada di mode simulator (pengembangan/demo).
 r.post('/orders/:code/payments/simulate', asyncH(async (req, res) => {
   if (!isSimulator) throw notFound();
   const o = await ownOrder(req);
@@ -147,7 +144,6 @@ r.post('/orders/:code/payments/simulate', asyncH(async (req, res) => {
   res.json({ data: view(await ownOrder(req)) });
 }));
 
-/* ---------------- Callback Duitku (server ke server) ---------------- */
 const callbackRouter = express.Router();
 callbackRouter.post('/payments/duitku/callback', express.urlencoded({ extended: false, limit: '20kb' }), asyncH(async (req, res) => {
   const b = req.body || {};
@@ -155,7 +151,6 @@ callbackRouter.post('/payments/duitku/callback', express.urlencoded({ extended: 
   const p = await db.get('SELECT * FROM payments WHERE merchant_order_id = ?', [String(b.merchantOrderId)]);
   if (!p) return res.status(200).send('OK');
   if (String(b.resultCode) === '00' && Number(b.amount) === p.amount) {
-    // Konfirmasi ulang ke Duitku, jangan hanya percaya isi callback.
     const s = await provider.checkStatus(p.merchant_order_id).catch(() => null);
     if (s && s.paid && s.amount === p.amount) {
       await db.run("UPDATE payments SET status='paid', reference=COALESCE(reference, ?) WHERE id=?", [b.reference || null, p.id]);

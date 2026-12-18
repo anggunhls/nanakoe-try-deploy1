@@ -13,7 +13,7 @@ export default function HeroSlider() {
     : !settings.store_open
       ? 'Cafe sedang tutup. Lihat-lihat menu dulu, pemesanan dibuka kembali saat cafe buka.'
       : !settings.open_now
-        ? 'Di luar jam buka? Pesan sekarang untuk diambil atau diantar saat cafe buka.'
+        ? `Cafe sedang tutup. Pemesanan dibuka lagi saat jam buka: ${settings.hours_text}.`
         : 'Pesan sekarang melalui Nanakoe Café & Pastry!';
   const count = photos.length;
   const [index, setIndex] = useState(0);

@@ -4,6 +4,7 @@ import { Minus, Plus, ShoppingBag, Store, Trash2, Motorbike, User } from 'lucide
 import { useApp } from '../context/AppContext';
 import { api, displayPhone, mediaUrl, rupiah, waLink } from '../api/client';
 import { Button, Field, FullPageMessage, Notice, PageHeader, PageLoader, ProductImage } from '../components/ui';
+import { canOrder, closedMessage } from '../lib/store';
 
 export function Steps({ step, mobile = false }) {
   const items = ['Keranjang', 'Pembayaran', 'Status Pesanan'];
@@ -98,7 +99,7 @@ export default function Checkout() {
         aside={<Steps step={1} />}
         mobileBelow={<Steps step={1} mobile />}
       />
-      {!s.store_open && <Notice tone="closed" title="Cafe sedang tutup">Pesanan belum bisa dibuat sampai cafe buka.</Notice>}
+      {!canOrder(s) && <Notice tone="closed" title="Cafe sedang tutup">{closedMessage(s)}</Notice>}
       {formError && <Notice tone="error">{formError}</Notice>}
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_420px]">
@@ -184,7 +185,7 @@ export default function Checkout() {
           <div className="flex justify-between border-t border-line pt-3"><span>Total menu</span><strong className="text-lg text-pri-700">{rupiah(cartView.total)}</strong></div>
           {del && <div className="flex justify-between text-[13px] text-muted"><span>Ongkir</span><span>COD ke kurir · via WhatsApp</span></div>}
           <Notice tone="info">Bayar via QRIS atau Virtual Account. Jika cafe membatalkan pesanan, refund diproses lewat WhatsApp.</Notice>
-          <Button type="submit" className="btn-primary min-h-13 text-[15px]" loading={busy} disabled={!s.store_open || blocked || !slots || !slots.length}>
+          <Button type="submit" className="btn-primary min-h-13 text-[15px]" loading={busy} disabled={!canOrder(s) || blocked || !slots || !slots.length}>
             {busy ? 'Membuat pesanan…' : `Lanjut ke Pembayaran · ${rupiah(cartView.total)}`}
           </Button>
           {blocked && <small className="text-center text-xs text-danger">Hapus menu yang sedang habis dulu.</small>}
